@@ -43,7 +43,7 @@ import {
   ensureMultiAgentEntitlement,
   showMultiAgentUpgradePrompt,
 } from "@/agentMode/session/fanout/multiAgentEntitlement";
-import type { App, DataAdapter } from "obsidian";
+import { FileSystemAdapter, type App, type DataAdapter } from "obsidian";
 import { MethodUnsupportedError } from "@/agentMode/session/errors";
 import {
   diffTargetPaths,
@@ -91,6 +91,7 @@ import {
   OUTPUT_LIMIT_CONTINUATION_PROMPT,
   serializeWebTabContext,
   withReadOnlyPreamble,
+  type AgentPathContext,
 } from "@/agentMode/session/promptEnvelope";
 import {
   findToolCallPart,
@@ -828,7 +829,8 @@ export class AgentSession implements ChatStateHost, ChatView {
           webTabBlock === this.lastSentWebTabBlock ? "" : webTabBlock,
           null,
           null,
-          null
+          null,
+          this.promptPathContext()
         );
         if (webTabBlock) this.lastSentWebTabBlock = webTabBlock;
         return blocks;
@@ -906,6 +908,7 @@ export class AgentSession implements ChatStateHost, ChatView {
         ? null
         : (this.getProjectContextUpdatesFn?.() ?? null);
       const projectContextUpdatesBlock = projectContextUpdates?.block ?? null;
+      const pathContext = this.promptPathContext();
 
       if (this.runFanoutTurn && isFanout(this.lastMentionedAgents, this.backendId)) {
         const entitled = await this.ensureMultiAgentEntitlement();
@@ -919,7 +922,8 @@ export class AgentSession implements ChatStateHost, ChatView {
 
         const historyBlock = buildConversationHistoryBlock(
           this.priorDisplayMessages(userMessageId),
-          CONVERSATION_HISTORY_MAX_CHARS
+          CONVERSATION_HISTORY_MAX_CHARS,
+          pathContext
         );
         const promptBlocks = buildPromptBlocks(
           displayText,
@@ -928,7 +932,8 @@ export class AgentSession implements ChatStateHost, ChatView {
           webTabBlock,
           projectContextBlock,
           historyBlock,
-          projectContextUpdatesBlock
+          projectContextUpdatesBlock,
+          pathContext
         );
         return { stopReason: await this.runFanoutPath(displayText, promptBlocks, signal) };
       }
@@ -939,7 +944,8 @@ export class AgentSession implements ChatStateHost, ChatView {
       const historyBlock = sendsSavedHistory
         ? buildConversationHistoryBlock(
             this.priorDisplayMessages(userMessageId),
-            CONVERSATION_HISTORY_MAX_CHARS
+            CONVERSATION_HISTORY_MAX_CHARS,
+            pathContext
           )
         : null;
       // A feature card's tool call returns before the user answers it, so the answer rides their next message.
@@ -964,7 +970,8 @@ export class AgentSession implements ChatStateHost, ChatView {
         webTabPromptBlock,
         projectContextBlock,
         leadingContextBlock,
-        projectContextUpdatesBlock
+        projectContextUpdatesBlock,
+        pathContext
       );
 
       const outcome = await this.turns.submit(
@@ -1010,6 +1017,19 @@ export class AgentSession implements ChatStateHost, ChatView {
 
   private ensureMultiAgentEntitlement(): Promise<boolean> {
     return ensureMultiAgentEntitlement(this.getApp?.());
+  }
+
+  private promptPathContext(): AgentPathContext | undefined {
+    const app = this.getApp?.();
+    const adapter = app?.vault?.adapter;
+    if (!app || !(adapter instanceof FileSystemAdapter) || !this.cwd) return undefined;
+    const vaultRoot = adapter.getBasePath().replace(/[\\/]+$/, "");
+    if (!vaultRoot) return undefined;
+    return {
+      vaultRoot,
+      cwd: this.cwd,
+      absolutePath: (vaultPath) => adapter.getFullPath(vaultPath),
+    };
   }
 
   private async runFanoutPath(
