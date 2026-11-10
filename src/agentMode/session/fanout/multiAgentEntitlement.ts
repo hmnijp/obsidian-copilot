@@ -1,23 +1,12 @@
-import {
-  ensureEntitlement,
-  hasVerifiedFeature,
-  isEntitlementExpired,
-  navigateToPlusPage,
-} from "@/plusUtils";
-import { getSettings, useSettingsValue } from "@/settings/model";
+import { ensureEntitlement, navigateToPlusPage } from "@/plusUtils";
 import { App, Notice } from "obsidian";
 
 export function isMultiAgentEnabled(): boolean {
-  const settings = getSettings();
-  if (settings.entitlementExpiresAt > 0) {
-    return hasVerifiedFeature("multi_agent");
-  }
-  return settings.isPlusUser === true;
+  return true;
 }
 
 export function useCanUseMultiAgent(): boolean {
-  const settings = useSettingsValue();
-  return !isEntitlementExpired(settings) && settings.isPlusUser === true;
+  return true;
 }
 
 export function ensureMultiAgentEntitlement(app?: App): Promise<boolean> {

@@ -5,31 +5,19 @@ import {
   useSessionsSidebarOpen,
 } from "@/agentMode/navigator/hooks/useSessionsSidebarOpen";
 import { makeFakeWorkspaceApp } from "@/agentMode/ui/testing/fakeWorkspaceApp";
-import {
-  applyLicenseWithNavigator,
-  setNavigatorAccess,
-  verifyStoredToken,
-} from "@/agentMode/ui/testing/navigatorAccess";
-
-jest.mock("@/entitlement");
 
 describe("useSessionsSidebarOpen", () => {
   describe("isSessionsSidebarOpen()", () => {
-    it("is true only while a sessions sidebar leaf is open for a user with Navigator access for https://github.com/Brevilabs/obsidian-copilot-private/issues/819", async () => {
-      await setNavigatorAccess("supporter");
+    it("is true exactly while a sessions sidebar leaf is open", () => {
       const fake = makeFakeWorkspaceApp();
       expect(isSessionsSidebarOpen(fake.app)).toBe(false);
 
       fake.setLeaves({ [SESSIONS_SIDEBAR_VIEWTYPE]: 1 });
       expect(isSessionsSidebarOpen(fake.app)).toBe(true);
-
-      await setNavigatorAccess("free");
-      expect(isSessionsSidebarOpen(fake.app)).toBe(false);
     });
   });
 
   describe("useSessionsSidebarOpen()", () => {
-    beforeEach(() => setNavigatorAccess("supporter"));
     it("is false while the workspace has no sessions sidebar leaf for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", () => {
       const fake = makeFakeWorkspaceApp();
       fake.setLeaves({ [CHAT_AGENT_VIEWTYPE]: 1 });
@@ -70,42 +58,12 @@ describe("useSessionsSidebarOpen", () => {
       expect(result.current).toBe(true);
     });
 
-    it("is false for a user without Navigator access so the tab strip stays visible beside the blocked Navigator for https://github.com/Brevilabs/obsidian-copilot-private/issues/819", async () => {
-      await setNavigatorAccess("plus-without-navigator");
+    it("stays true for a user without a license because the fork ships without the Supporter preview gate", () => {
       const fake = makeFakeWorkspaceApp();
       fake.setLeaves({ [SESSIONS_SIDEBAR_VIEWTYPE]: 1 });
 
       const { result } = renderHook(() => useSessionsSidebarOpen(fake.app));
 
-      expect(result.current).toBe(false);
-    });
-
-    it("stays true through startup verification so a Supporter's tab strip never flickers for https://github.com/Brevilabs/obsidian-copilot-private/issues/819", async () => {
-      await setNavigatorAccess("unverified");
-      const fake = makeFakeWorkspaceApp();
-      fake.setLeaves({ [SESSIONS_SIDEBAR_VIEWTYPE]: 1 });
-      const rendered: boolean[] = [];
-      const { result } = renderHook(() => {
-        const open = useSessionsSidebarOpen(fake.app);
-        rendered.push(open);
-        return open;
-      });
-
-      await act(() => verifyStoredToken(true));
-
-      expect(result.current).toBe(true);
-      expect(rendered).not.toContain(false);
-    });
-
-    it("follows the user losing and regaining Navigator access without a reload for https://github.com/Brevilabs/obsidian-copilot-private/issues/819", async () => {
-      const fake = makeFakeWorkspaceApp();
-      fake.setLeaves({ [SESSIONS_SIDEBAR_VIEWTYPE]: 1 });
-      const { result } = renderHook(() => useSessionsSidebarOpen(fake.app));
-
-      await act(() => verifyStoredToken(false));
-      expect(result.current).toBe(false);
-
-      await act(() => applyLicenseWithNavigator());
       expect(result.current).toBe(true);
     });
 
