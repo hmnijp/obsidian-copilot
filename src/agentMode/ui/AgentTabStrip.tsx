@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { logError } from "@/logger";
@@ -27,6 +28,7 @@ const TAB_GAP_PX = 4;
 const TAB_WIDTH_PX = 128;
 const PLUS_BUTTON_PX = 28 + TAB_GAP_PX;
 const OVERFLOW_BUTTON_PX = 28;
+const SCOPE_BREAK_WIDTH_PX = 1 + TAB_GAP_PX;
 
 function useSessionDisplay(session: AgentSession) {
   const [, setTick] = React.useState(0);
@@ -82,11 +84,17 @@ export const AgentTabStrip: React.FC<Props> = ({ manager, onOpenSidebar }) => {
     return () => ro.disconnect();
   }, [sessionCount]);
 
+  const activeScope = manager.getActiveProjectId();
+  // Chats of the active scope come first, so the break sits where the strip leaves it. The
+  // separator costs a slot the width calculation does not know about.
+  const scopeBreakIndex = sessions.findIndex((session) => session.projectId !== activeScope);
+  const showsScopeBreak = scopeBreakIndex > 0;
+
   const { visibleSessions, overflowSessions } = React.useMemo(() => {
     const visibleIndices = computeVisibleTabIndices({
       widths: sessions.map(() => TAB_WIDTH_PX),
       selectedIndex: sessions.findIndex((session) => session.internalId === activeId),
-      available: stripWidth - PLUS_BUTTON_PX,
+      available: stripWidth - PLUS_BUTTON_PX - (showsScopeBreak ? SCOPE_BREAK_WIDTH_PX : 0),
       gap: TAB_GAP_PX,
       overflowWidth: OVERFLOW_BUTTON_PX,
     });
@@ -94,7 +102,7 @@ export const AgentTabStrip: React.FC<Props> = ({ manager, onOpenSidebar }) => {
       visibleSessions: visibleIndices.map((i) => sessions[i]),
       overflowSessions: sessions.filter((_, i) => !visibleIndices.includes(i)),
     };
-  }, [sessions, stripWidth, activeId]);
+  }, [sessions, stripWidth, activeId, showsScopeBreak]);
 
   const handleNew = React.useCallback(() => {
     if (manager.getIsStarting()) return;
@@ -131,21 +139,25 @@ export const AgentTabStrip: React.FC<Props> = ({ manager, onOpenSidebar }) => {
         className="tw-relative tw-flex tw-min-w-0 tw-flex-1 tw-items-stretch tw-gap-1 tw-overflow-hidden tw-px-2"
       >
         <div role="tablist" className="tw-flex tw-min-w-0 tw-items-stretch tw-gap-1">
-          {visibleSessions.map((session) => (
-            <SessionTab
-              key={session.internalId}
-              session={session}
-              isActive={session.internalId === activeId}
-              isRenaming={renamingId === session.internalId}
-              onActivate={() => manager.setActiveSession(session.internalId)}
-              onClose={() => handleClose(session.internalId)}
-              onStartRename={() => setRenamingId(session.internalId)}
-              onSubmitRename={(label) => {
-                manager.renameSession(session.internalId, label);
-                setRenamingId(null);
-              }}
-              onCancelRename={() => setRenamingId(null)}
-            />
+          {visibleSessions.map((session, index) => (
+            <React.Fragment key={session.internalId}>
+              {index === scopeBreakIndex && showsScopeBreak && (
+                <Separator orientation="vertical" decorative={false} className="tw-my-1.5" />
+              )}
+              <SessionTab
+                session={session}
+                isActive={session.internalId === activeId}
+                isRenaming={renamingId === session.internalId}
+                onActivate={() => manager.setActiveSession(session.internalId)}
+                onClose={() => handleClose(session.internalId)}
+                onStartRename={() => setRenamingId(session.internalId)}
+                onSubmitRename={(label) => {
+                  manager.renameSession(session.internalId, label);
+                  setRenamingId(null);
+                }}
+                onCancelRename={() => setRenamingId(null)}
+              />
+            </React.Fragment>
           ))}
         </div>
         {overflowSessions.length > 0 && (

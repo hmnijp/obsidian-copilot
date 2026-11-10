@@ -81,6 +81,59 @@ describe("AgentTabStrip", () => {
       expect(screen.getByRole("button", { name: "Show 2 more chats" })).not.toBeNull();
     });
 
+    it("separates the active scope's chats from the other scopes' chats", () => {
+      const sessions = [
+        { internalId: "a", projectId: "project", label: "Project chat" },
+        { internalId: "b", projectId: "other", label: "Other project chat" },
+        { internalId: "c", projectId: null, label: "Global chat" },
+      ].map(({ internalId, projectId, label }) => ({
+        internalId,
+        projectId,
+        backendId: "test",
+        subscribe: () => () => {},
+        getLabel: () => label,
+        getStatus: () => "idle",
+        getNeedsAttention: () => false,
+      }));
+      const manager = {
+        subscribe: () => () => {},
+        getSessionsForAllScopes: () => sessions,
+        getActiveProjectId: () => "project",
+        getActiveSession: () => sessions[0],
+        getIsStarting: () => false,
+      };
+      jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+
+      renderStrip(manager);
+
+      const labels = screen.getAllByRole("tab").map((tab) => tab.textContent);
+      expect(labels).toEqual(["Project chat", "Other project chat", "Global chat"]);
+      expect(document.querySelectorAll('[role="separator"]')).toHaveLength(1);
+    });
+
+    it("shows no separator when every open chat belongs to the active scope", () => {
+      const session = {
+        internalId: "a",
+        projectId: "project",
+        backendId: "test",
+        subscribe: () => () => {},
+        getLabel: () => "Project chat",
+        getStatus: () => "idle",
+        getNeedsAttention: () => false,
+      };
+      const manager = {
+        subscribe: () => () => {},
+        getSessionsForAllScopes: () => [session],
+        getActiveProjectId: () => "project",
+        getActiveSession: () => session,
+        getIsStarting: () => false,
+      };
+
+      renderStrip(manager);
+
+      expect(document.querySelectorAll('[role="separator"]')).toHaveLength(0);
+    });
+
     it("detaches a closed tab without closing its backend session for https://github.com/Brevilabs/obsidian-copilot-private/issues/429", () => {
       const session = {
         internalId: "existing",
