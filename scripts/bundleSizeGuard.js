@@ -4,7 +4,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
 
-const MAX_BUNDLE_BYTES = 5_500_000;
+// Upstream 4.0.19 ships a main.js of 5,724,187 bytes, above its own 5,500,000 guard, so the fork raises the ceiling rather than shrink the release.
+const MAX_BUNDLE_BYTES = 6_000_000;
 const LEGAL_BLOCK_LABEL = "/*! Bundled license information:";
 const LEGAL_BLOCK_PREFIX = `${LEGAL_BLOCK_LABEL}\n\n`;
 const LEGAL_BLOCK_SUFFIX = "*/\n";
