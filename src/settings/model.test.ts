@@ -532,6 +532,21 @@ describe("model", () => {
       expect(sanitized.autoAttachActiveNote).toBe(true);
     });
 
+    it("closes empty chats on switch for settings written before the field existed", () => {
+      const withoutField = { ...DEFAULT_SETTINGS } as unknown as Record<string, unknown>;
+      delete withoutField.autoCloseEmptyChats;
+
+      const sanitized = sanitizeSettings(withoutField as unknown as CopilotSettings);
+
+      expect(sanitized.autoCloseEmptyChats).toBe(true);
+    });
+
+    it("preserves a persisted choice to keep empty chats open", () => {
+      const sanitized = sanitizeSettings({ ...DEFAULT_SETTINGS, autoCloseEmptyChats: false });
+
+      expect(sanitized.autoCloseEmptyChats).toBe(false);
+    });
+
     it("preserves a persisted choice to stop auto-attaching the active note (https://github.com/logancyang/obsidian-copilot/issues/3663)", () => {
       const sanitized = sanitizeSettings({ ...DEFAULT_SETTINGS, autoAttachActiveNote: false });
 

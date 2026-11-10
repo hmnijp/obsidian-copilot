@@ -245,6 +245,14 @@ export const BasicSettings: React.FC = () => {
         />
 
         <SettingItem
+          type="switch"
+          title="Close empty chats when switching away"
+          description="Close a chat that has no message yet once you switch to another chat. With this off, an empty chat stays open until you close its tab."
+          checked={settings.autoCloseEmptyChats}
+          onCheckedChange={(checked) => updateSetting("autoCloseEmptyChats", checked)}
+        />
+
+        <SettingItem
           type="custom"
           title="Copilot folder location"
           description="Where Copilot keeps chats, commands, memory, and more. Its other folders live inside this one."

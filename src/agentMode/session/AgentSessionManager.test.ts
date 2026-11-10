@@ -89,6 +89,7 @@ jest.mock("@/hooks/useLatestVersion", () => ({ refreshLatestVersion: jest.fn() }
 
 function mockDefaultSettings() {
   return {
+    autoCloseEmptyChats: true,
     agentMode: {
       activeBackend: "opencode",
       backends: {},
@@ -1689,6 +1690,34 @@ describe("AgentSessionManager", () => {
           expect(mgr.getActiveSession()).toBe(next);
         }
       );
+
+      it("keeps an empty chat open when the auto-close switch is off", async () => {
+        const mgr = buildManager();
+        getSettingsMock.mockReturnValue({ ...getSettingsMock(), autoCloseEmptyChats: false });
+        const next = await createWorkedSession(mgr);
+        const left = await mgr.createSession();
+
+        mgr.setActiveSession(next.internalId);
+        await Promise.resolve();
+
+        expect(closedSessions()).toEqual([]);
+        expect(mgr.getSessions()).toContain(left);
+        expect(mgr.getActiveSession()).toBe(next);
+      });
+
+      it("still releases an empty chat whose tab the user closes while the auto-close switch is off", async () => {
+        const mgr = buildManager();
+        getSettingsMock.mockReturnValue({ ...getSettingsMock(), autoCloseEmptyChats: false });
+        mgr.setTabStripShown(true);
+        const closedTab = await mgr.createSession();
+        await mgr.createSession();
+        const closed = untilClosed(mgr, closedTab);
+
+        mgr.detachSessionFromTab(closedTab.internalId);
+        await closed;
+
+        expect(closedSessions()).toEqual([closedTab]);
+      });
 
       it.each([
         ["is idle", (_s: AgentSession) => {}],
