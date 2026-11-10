@@ -1807,6 +1807,50 @@ describe("AgentSessionManager", () => {
       });
     });
 
+    describe("getSessionsForAllScopes()", () => {
+      it("lists the active project's chats first, then the other projects' chats, then the global chats", async () => {
+        seedProjects("proj-one", "proj-two");
+        const mgr = buildManager();
+        mgr.setTabStripShown(true);
+        await mgr.enterProject("proj-one");
+        await createWorkedSession(mgr);
+        await mgr.enterProject("proj-two");
+        await createWorkedSession(mgr);
+        await mgr.enterProject(GLOBAL_SCOPE);
+        await createWorkedSession(mgr);
+        await mgr.enterProject("proj-one");
+
+        const scopes = mgr.getSessionsForAllScopes().map((session) => session.projectId);
+
+        // Each scope keeps its landing chat next to the one the test sent a message in, so every
+        // project appears twice and the global chats come last.
+        expect(scopes).toEqual([
+          "proj-one",
+          "proj-one",
+          "proj-two",
+          "proj-two",
+          GLOBAL_SCOPE,
+          GLOBAL_SCOPE,
+        ]);
+      });
+
+      it("leaves out a chat whose tab the user closed", async () => {
+        seedProjects("proj-one");
+        const mgr = buildManager();
+        mgr.setTabStripShown(true);
+        await mgr.enterProject("proj-one");
+        const kept = await createWorkedSession(mgr);
+        const closed = await createWorkedSession(mgr);
+        await mgr.enterProject(GLOBAL_SCOPE);
+
+        mgr.detachSessionFromTab(closed.internalId);
+
+        const listed = mgr.getSessionsForAllScopes().map((session) => session.internalId);
+        expect(listed).not.toContain(closed.internalId);
+        expect(listed).toContain(kept.internalId);
+      });
+    });
+
     describe("closeSession()", () => {
       it("removes the session from the pool and cancels + disposes it", async () => {
         const mgr = buildManager();

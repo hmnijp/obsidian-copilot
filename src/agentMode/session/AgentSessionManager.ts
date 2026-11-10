@@ -1163,6 +1163,23 @@ export class AgentSessionManager {
     return scoped.length === 0 ? EMPTY_SESSIONS : scoped;
   }
 
+  // The tab strip lists every open chat, so switching to any of them stays one click away.
+  getSessionsForAllScopes(): AgentSession[] {
+    const active = this.getSessionsForScope(this.activeProjectId);
+    const otherProjects: AgentSession[] = [];
+    const globalChats: AgentSession[] = [];
+    for (const session of this.sessions.values()) {
+      if (session.projectId === this.activeProjectId) continue;
+      if (this.detachedFromTabIds.has(session.internalId)) continue;
+      if (session.projectId === GLOBAL_SCOPE) globalChats.push(session);
+      else otherProjects.push(session);
+    }
+    if (active.length === 0 && otherProjects.length === 0 && globalChats.length === 0) {
+      return EMPTY_SESSIONS;
+    }
+    return [...active, ...otherProjects, ...globalChats];
+  }
+
   private getSessionIdsForScope(projectId: ProjectScopeId): string[] {
     const ids: string[] = [];
     for (const session of this.sessions.values()) {

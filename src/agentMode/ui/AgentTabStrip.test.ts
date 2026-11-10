@@ -44,7 +44,7 @@ function makeManagerWithOneChat() {
   };
   return {
     subscribe: () => () => {},
-    getSessionsForScope: () => [session],
+    getSessionsForAllScopes: () => [session],
     getActiveProjectId: () => null,
     getActiveSession: () => session,
     getIsStarting: () => false,
@@ -67,7 +67,7 @@ describe("AgentTabStrip", () => {
       }));
       const manager = {
         subscribe: () => () => {},
-        getSessionsForScope: () => sessions,
+        getSessionsForAllScopes: () => sessions,
         getActiveProjectId: () => null,
         getActiveSession: () => sessions[3],
         getIsStarting: () => false,
@@ -92,7 +92,7 @@ describe("AgentTabStrip", () => {
       };
       const manager = {
         subscribe: () => () => {},
-        getSessionsForScope: () => [session],
+        getSessionsForAllScopes: () => [session],
         getActiveProjectId: () => null,
         getActiveSession: () => session,
         getIsStarting: () => false,
@@ -118,7 +118,7 @@ describe("AgentTabStrip", () => {
       };
       const manager = {
         subscribe: () => () => {},
-        getSessionsForScope: () => [session],
+        getSessionsForAllScopes: () => [session],
         getActiveProjectId: () => null,
         getActiveSession: () => session,
         getIsStarting: () => false,
@@ -145,7 +145,7 @@ describe("AgentTabStrip", () => {
       };
       const manager = {
         subscribe: () => () => {},
-        getSessionsForScope: () => [session],
+        getSessionsForAllScopes: () => [session],
         getActiveProjectId: () => null,
         getActiveSession: () => session,
         getIsStarting: () => false,
