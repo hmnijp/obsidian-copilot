@@ -1,4 +1,4 @@
-export const EXTERNAL_PROJECT_ICON_CLASS = "tw-text-[color:var(--color-cyan)]";
+export const EXTERNAL_PROJECT_ICON_CLASS = "tw-text-[color:var(--color-blue)]";
 
 function trimTrailingSeparators(value: string): string {
   return value.replace(/[\\/]+$/, "");

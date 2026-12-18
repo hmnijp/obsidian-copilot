@@ -361,10 +361,10 @@ describe("CopilotHomeFilter", () => {
       const externalRow = screen.getByRole("menuitemradio", { name: "Trip to Kyoto" });
       const plainRow = screen.getByRole("menuitemradio", { name: "Fall launch" });
       expect(externalRow.querySelector("svg")?.getAttribute("class")).toContain(
-        "tw-text-[color:var(--color-cyan)]"
+        "tw-text-[color:var(--color-blue)]"
       );
       expect(plainRow.querySelector("svg")?.getAttribute("class")).not.toContain(
-        "tw-text-[color:var(--color-cyan)]"
+        "tw-text-[color:var(--color-blue)]"
       );
     });
   });
