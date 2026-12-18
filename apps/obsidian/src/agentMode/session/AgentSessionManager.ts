@@ -32,11 +32,13 @@ import { buildProjectContext } from "@/projects/projectContextBlock";
 import { err2String } from "@/utils";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import {
+  filterChatHistoryFiles,
   fileToHistoryItem,
   parseChatTimestamp,
   readChatPathProjectId,
 } from "@/utils/chatHistoryUtils";
-import { readFrontmatterViaAdapter } from "@/utils/vaultAdapterUtils";
+import { listMarkdownFiles, readFrontmatterViaAdapter } from "@/utils/vaultAdapterUtils";
+import { getEffectiveConversationsFolder } from "@/settings/copilotFolder";
 import type { QuoteContext } from "@/types/message";
 import { App, FileSystemAdapter, Notice, Platform, TFile } from "obsidian";
 import { v4 as uuidv4 } from "uuid";
@@ -478,6 +480,35 @@ export class AgentSessionManager {
             sessionId: ref?.sessionId,
           };
         })
+      );
+    }
+
+    if (persistence && (!scope || scope === GLOBAL_SCOPE || scope === EVERY_CHAT_SCOPE)) {
+      const quickFiles = (
+        await filterChatHistoryFiles(
+          this.app,
+          listMarkdownFiles(this.app, getEffectiveConversationsFolder())
+        )
+      ).filter((file) => !file.basename.startsWith("agent__"));
+      const quickEntries: (MarkdownChatEntry | null)[] = await Promise.all(
+        quickFiles.map(async (file): Promise<MarkdownChatEntry | null> => {
+          const frontmatter = await this.readChatFrontmatter(file.path);
+          if (frontmatter?.mode === "agent") return null;
+          const ref2 = sessionRefFromFrontmatter(frontmatter);
+          if (ref2) return null;
+          const item = fileToHistoryItem(this.app, file, this.opts.chatHistoryLastAccessedAt);
+          return {
+            item: {
+              ...item,
+              quick: true,
+              pinnedAt: parseChatTimestamp(frontmatter?.pinnedAt),
+              archivedAt: parseChatTimestamp(frontmatter?.archivedAt),
+            },
+          };
+        })
+      );
+      markdownEntries.push(
+        ...quickEntries.filter((entry): entry is MarkdownChatEntry => entry !== null)
       );
     }
 

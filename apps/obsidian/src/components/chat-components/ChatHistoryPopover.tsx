@@ -34,6 +34,7 @@ export interface ChatHistoryItem {
   sessionId?: string;
   projectId?: string;
   external?: boolean;
+  quick?: boolean;
   agent?: string;
   needsAttention?: boolean;
   pinnedAt?: number;

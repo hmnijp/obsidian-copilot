@@ -455,6 +455,7 @@ function CopilotHomeInternal({
             backendId:
               item?.backendId ?? live?.backendId ?? (active ? activeSession?.backendId : undefined),
             external: item?.external,
+            quick: item?.quick,
             teammate: item
               ? getTeammate(item)
               : live?.agentSlug

@@ -1,6 +1,6 @@
 import { backendRegistry } from "@/agentMode/backends/registry";
 import { chatBackendIcon } from "@/agentMode/ui/chatBackendIcon";
-import { MessageCircle } from "lucide-react";
+import { MessageCircle, MessageSquare } from "lucide-react";
 
 describe("chatBackendIcon", () => {
   describe("chatBackendIcon()", () => {
@@ -14,6 +14,11 @@ describe("chatBackendIcon", () => {
 
     it("falls back to a generic chat bubble when the chat names an agent Copilot no longer ships", () => {
       expect(chatBackendIcon({ backendId: "retired-agent" })).toBe(MessageCircle);
+    });
+
+    it("fork: shows the quick chat tab icon for a quick chat", () => {
+      expect(chatBackendIcon({ quick: true })).toBe(MessageSquare);
+      expect(chatBackendIcon({ backendId: "codex", quick: true })).toBe(MessageSquare);
     });
   });
 });

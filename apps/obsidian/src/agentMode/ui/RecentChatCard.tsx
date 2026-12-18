@@ -270,7 +270,7 @@ function ChangedFiles({ files, onOpenFile }: ChangedFilesProps): React.ReactElem
 }
 
 interface ChatFaceProps {
-  item: Pick<ChatHistoryItem, "backendId" | "external">;
+  item: Pick<ChatHistoryItem, "backendId" | "external" | "quick">;
   teammate: RecentChatCardTeammate | undefined;
 }
 
