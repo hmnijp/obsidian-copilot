@@ -51,6 +51,18 @@ const ISSUE_986 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/
 const ISSUE_1148 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1148";
 const AGENT = "opencode";
 const APP = {} as App;
+const MARKDOWN_LINKS_APP = {
+  vault: {
+    getConfig: (key: string) => (key === "useMarkdownLinks" ? true : undefined),
+  },
+} as unknown as App;
+const MARKDOWN_EXCALIDRAW_APP = {
+  ...MARKDOWN_LINKS_APP,
+  plugins: {
+    getPlugin: (id: string) =>
+      id === "obsidian-excalidraw-plugin" ? { ea: { executeCLI: jest.fn() } } : null,
+  },
+} as unknown as App;
 const EXCALIDRAW_APP = {
   plugins: {
     getPlugin: (id: string) =>
@@ -118,6 +130,27 @@ describe("agentSystemPrompt", () => {
       expect(prompt.startsWith(COPILOT_PROMPT_BASE)).toBe(true);
       expect(prompt).toContain(COPILOT_FOLDER_MENTION_DIRECTIVE);
       expect(prompt).not.toContain("<user_custom_instructions>");
+    });
+
+    it("fork: cites notes and embeds images in the vault's link format, keeping wikilinks as the default", () => {
+      expect(buildAgentSystemPrompt(AGENT, APP)).toContain(
+        "[[note title]] or [[note title#heading]] to cite notes"
+      );
+      expect(buildAgentSystemPrompt(AGENT, APP)).toContain("![[file.png]] to show vault images");
+
+      const markdownPrompt = buildAgentSystemPrompt(AGENT, MARKDOWN_LINKS_APP);
+      expect(markdownPrompt).toContain(
+        "[note title](vault relative path) or [note title](vault relative path#heading) to cite notes"
+      );
+      expect(markdownPrompt).toContain("![](file.png) to show vault images");
+      expect(markdownPrompt).not.toContain("[[note title]]");
+    });
+
+    it("fork: embeds Excalidraw drawings in the vault's link format too", () => {
+      expect(buildAgentSystemPrompt(AGENT, MARKDOWN_EXCALIDRAW_APP)).toContain(
+        "embed each one (![](name.excalidraw)) in the note it belongs to"
+      );
+      expect(buildAgentSystemPrompt(AGENT, EXCALIDRAW_APP)).toContain(COPILOT_EXCALIDRAW_STEERING);
     });
 
     it(`places settings-dependent lines after the always-on text, so toggling them keeps the cached prefix (${ISSUE_441})`, () => {

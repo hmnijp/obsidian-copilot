@@ -595,6 +595,7 @@ describe("conversationHistory", () => {
         {
           vaultRoot: "/Users/me/Vault",
           cwd: "/Users/me/code/app",
+          linkStyle: "wikilinks",
           absolutePath: (vaultPath) => `/Users/me/Vault/${vaultPath}`,
         }
       )!.text;
@@ -615,6 +616,7 @@ describe("conversationHistory", () => {
         {
           vaultRoot: "/Users/me/Vault",
           cwd: "/Users/me/Vault",
+          linkStyle: "wikilinks",
           absolutePath: (vaultPath) => `/Users/me/Vault/${vaultPath}`,
         }
       )!.text;

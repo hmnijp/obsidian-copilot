@@ -60,6 +60,7 @@ import { getVaultBase } from "@/utils/vaultPath";
 import { savedChatImagePath } from "@/utils/chatImagePersistence";
 import { getEffectiveConversationsFolder } from "@/settings/copilotFolder";
 import { deriveChatTitleFromMessages } from "@/agentMode/session/chatHistoryMerge";
+import { vaultLinkStyle } from "@/utils/noteLink";
 import { isCompactCommand } from "@/commands/compactCommand";
 import {
   buildConversationHistoryBlock,
@@ -1061,6 +1062,7 @@ export class AgentSession implements ChatStateHost, ChatView {
     return {
       vaultRoot,
       cwd: this.cwd,
+      linkStyle: vaultLinkStyle(app),
       absolutePath: (vaultPath) => adapter.getFullPath(vaultPath),
     };
   }

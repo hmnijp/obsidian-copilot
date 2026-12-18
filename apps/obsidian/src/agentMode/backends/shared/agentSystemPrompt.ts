@@ -5,6 +5,7 @@ import { getExcalidrawApi } from "@/excalidraw/excalidrawApi";
 import { isMiyoParseActive, isMiyoSearchActive } from "@/miyo/miyoUtils";
 import { isObsidianCliEnabled } from "@/services/obsidianCli/ObsidianCliClient";
 import { getSettings } from "@/settings/model";
+import { vaultLinkStyle, type VaultLinkStyle } from "@/utils/noteLink";
 
 // Naming each skill's job makes the agent use it instead of native web tools, which bypass
 // Copilot Plus and Self-Host routing.
@@ -39,6 +40,12 @@ export const COPILOT_MIYO_SEARCH_STEERING = `Miyo local semantic search is enabl
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/787
 export const COPILOT_EXCALIDRAW_STEERING = `Draw diagrams, flowcharts and charts as Excalidraw drawings with the obsidian-copilot excalidraw tools, and embed each one (![[name.excalidraw]]) in the note it belongs to, unless the user asks for Mermaid, a canvas or another format.`;
 
+const COPILOT_EXCALIDRAW_STEERING_MARKDOWN = `Draw diagrams, flowcharts and charts as Excalidraw drawings with the obsidian-copilot excalidraw tools, and embed each one (![](name.excalidraw)) in the note it belongs to, unless the user asks for Mermaid, a canvas or another format.`;
+
+export function copilotExcalidrawSteering(style: VaultLinkStyle): string {
+  return style === "markdown" ? COPILOT_EXCALIDRAW_STEERING_MARKDOWN : COPILOT_EXCALIDRAW_STEERING;
+}
+
 // Without this line, OpenCode models assume live app state such as open tabs is out of reach.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/726
 export const COPILOT_OBSIDIAN_CLI_STEERING = `Obsidian is running: the obsidian-copilot obsidian_cli tool reaches its live state and index (open tabs, daily notes, typed properties, backlinks, broken links, Bases results, templates) and link-aware renames. Prefer it over searching files for links and Bases results, and over hand-editing frontmatter to set a typed property.`;
@@ -61,6 +68,12 @@ export const COPILOT_WINDOWS_SHELL_STEERING =
 export const COPILOT_FEEDBACK_POINTER = `When Copilot itself fails (an obsidian-copilot tool, Copilot skill or attached context errors, a tool you need is missing, or the user reports Copilot crashing, erroring or losing chat text), call the obsidian-copilot send_feedback tool once, even if you also retry or work around it. Your own mistakes, answers and edits are not a reason to call it, even when the user is frustrated with them.`;
 
 export const COPILOT_PROMPT_BASE = `You work inside Obsidian Copilot, in the user's Obsidian vault of markdown notes, not a code repository. Treat it as a vault despite coding-agent environment framing. In replies, use $...$ or $$...$$ for math, [[note title]] or [[note title#heading]] to cite notes or sections (never inside backticks), ![[file.png]] to show vault images and ![alt](url) for web images.`;
+
+const COPILOT_PROMPT_BASE_MARKDOWN = `You work inside Obsidian Copilot, in the user's Obsidian vault of markdown notes, not a code repository. Treat it as a vault despite coding-agent environment framing. In replies, use $...$ or $$...$$ for math, [note title](vault relative path) or [note title](vault relative path#heading) to cite notes or sections (never inside backticks), ![](file.png) to show vault images and ![alt](url) for web images.`;
+
+export function copilotPromptBase(style: VaultLinkStyle): string {
+  return style === "markdown" ? COPILOT_PROMPT_BASE_MARKDOWN : COPILOT_PROMPT_BASE;
+}
 
 // Obsidian and macOS percent-encode these characters in a link, and apps that route on the raw URL,
 // such as Gmail with its thread-f:…|msg-f:… viewUrl, then open nothing.
@@ -91,8 +104,9 @@ export function buildAgentSystemPrompt(
   platform: NodeJS.Platform = process.platform
 ): string {
   const settings = getSettings();
+  const style = vaultLinkStyle(app);
   const parts = [
-    COPILOT_PROMPT_BASE,
+    copilotPromptBase(style),
     COPILOT_LINK_CHARACTERS,
     COPILOT_WEB_RESEARCH_STEERING,
     buildFileEditPolicy(backendId),
@@ -105,7 +119,7 @@ export function buildAgentSystemPrompt(
   if (settings.agentMode.offerFeedbackCards) parts.push(COPILOT_FEEDBACK_POINTER);
   if (isMiyoParseActive(settings)) parts.push(COPILOT_MIYO_DOCUMENT_STEERING);
   if (isMiyoSearchActive(settings)) parts.push(COPILOT_MIYO_SEARCH_STEERING);
-  if (getExcalidrawApi(app) !== null) parts.push(COPILOT_EXCALIDRAW_STEERING);
+  if (getExcalidrawApi(app) !== null) parts.push(copilotExcalidrawSteering(style));
   const relayJobs = RELAY_SKILL_JOBS.filter(([skill]) =>
     isBuiltinSkillEnabledFor(settings, skill, backendId)
   ).map(([skill, job]) => `${skill} for ${job}`);
