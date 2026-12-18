@@ -1,5 +1,6 @@
 import type { AgentChatMessage } from "@/agentMode/session/types";
 import { diffTargetPaths, editTargetPaths } from "@/agentMode/session/editTargets";
+import { agentPathFormatter, type AgentPathContext } from "@/agentMode/session/promptEnvelope";
 import { USER_SENDER } from "@/constants";
 import { escapeXml } from "@/LLMProviders/chainRunner/utils/xmlParsing";
 import { CHAT_IMAGE_EMBED } from "@/utils/chatImagePersistence";
@@ -35,8 +36,12 @@ function attachedImages(content: readonly unknown[] | undefined): (string | null
   return images;
 }
 
-function renderMessageContext(context: MessageContext | undefined): string[] {
+function renderMessageContext(
+  context: MessageContext | undefined,
+  pathContext: AgentPathContext | undefined
+): string[] {
   if (!context) return [];
+  const agentPath = agentPathFormatter(pathContext);
   const lines: string[] = [];
 
   for (const sel of context.selectedTextContexts ?? []) {
@@ -54,11 +59,11 @@ function renderMessageContext(context: MessageContext | undefined): string[] {
     if (isQuoteContext(sel) && sel.comment) lines.push(`[comment]\n${sel.comment.trim()}`);
   }
 
-  const noteNames = (context.notes ?? []).map((n) => n.path);
+  const noteNames = (context.notes ?? []).map((n) => agentPath(n.path));
   if (noteNames.length > 0) lines.push(`[notes: ${noteNames.join(", ")}]`);
 
   if (context.folders && context.folders.length > 0) {
-    lines.push(`[folders: ${context.folders.join(", ")}]`);
+    lines.push(`[folders: ${context.folders.map(agentPath).join(", ")}]`);
   }
   if (context.urls && context.urls.length > 0) {
     lines.push(`[urls: ${context.urls.join(", ")}]`);
@@ -83,7 +88,8 @@ function trimHead(s: string, max: number, marker: string): string {
 function renderTurnContent(
   message: AgentChatMessage,
   vaultBase: string | null,
-  savedImagePath: (image: string) => string | null
+  savedImagePath: (image: string) => string | null,
+  pathContext: AgentPathContext | undefined
 ): string | null {
   const segments: string[] = [];
   // The agent gets the saved file of each earlier image so it can open it, never the image data; a reopened chat holds its images as note embeds.
@@ -108,7 +114,7 @@ function renderTurnContent(
     const noun = omitted === 1 ? "image attachment" : "image attachments";
     segments.push(`[${omitted} ${noun} omitted from history; existed in this turn]`);
   }
-  segments.push(...renderMessageContext(message.context));
+  segments.push(...renderMessageContext(message.context, pathContext));
   if (segments.length === 0) return null;
   return segments.join("\n");
 }
@@ -189,13 +195,14 @@ export function buildConversationHistoryBlock(
   maxChars: number,
   vaultBase: string | null,
   savedImagePath: (image: string) => string | null,
-  continuedFrom: readonly string[] = NO_EARLIER_CHATS
+  continuedFrom: readonly string[] = NO_EARLIER_CHATS,
+  pathContext?: AgentPathContext
 ): ConversationHistoryBlock | null {
   const statement = continuedFrom.length > 0 ? continuedChatStatement(continuedFrom) : "";
   const turnChars = maxChars - statement.length;
   const rendered: string[] = [];
   for (const m of messages) {
-    const content = renderTurnContent(m, vaultBase, savedImagePath);
+    const content = renderTurnContent(m, vaultBase, savedImagePath, pathContext);
     if (content === null) continue;
     const role = m.sender === USER_SENDER ? "user" : "assistant";
     rendered.push(`<turn role="${role}">\n${escapeXml(content)}\n</turn>`);

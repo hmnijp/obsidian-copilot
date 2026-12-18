@@ -39,7 +39,7 @@ import {
 } from "@/agentMode/session/types";
 import { MessageContext } from "@/types/message";
 import { err2String, formatDateTime } from "@/utils";
-import { Notice, type App, type DataAdapter } from "obsidian";
+import { FileSystemAdapter, Notice, type App, type DataAdapter } from "obsidian";
 import { MethodUnsupportedError } from "@/agentMode/session/errors";
 import {
   diffTargetPaths,
@@ -80,6 +80,7 @@ import {
   extractText,
   OUTPUT_LIMIT_CONTINUATION_PROMPT,
   serializeWebTabContext,
+  type AgentPathContext,
 } from "@/agentMode/session/promptEnvelope";
 import {
   findToolCallPart,
@@ -865,7 +866,8 @@ export class AgentSession implements ChatStateHost, ChatView {
           webTabBlock === this.lastSentWebTabBlock ? "" : webTabBlock,
           null,
           null,
-          null
+          null,
+          this.promptPathContext()
         );
         if (webTabBlock) this.lastSentWebTabBlock = webTabBlock;
         return blocks;
@@ -953,11 +955,14 @@ export class AgentSession implements ChatStateHost, ChatView {
         ? null
         : (this.getProjectContextUpdatesFn?.() ?? null);
       const projectContextUpdatesBlock = projectContextUpdates?.block ?? null;
+      const pathContext = this.promptPathContext();
 
       // A reopened chat whose agent session is gone from this device sends its saved turns once.
       // https://github.com/logancyang/obsidian-copilot/issues/3643
       const sendsSavedHistory = this.resendSavedHistory && !sendsCompact;
-      const savedHistory = sendsSavedHistory ? this.priorHistoryBlock(userMessageId) : null;
+      const savedHistory = sendsSavedHistory
+        ? this.priorHistoryBlock(userMessageId, pathContext)
+        : null;
       const historyBlock = savedHistory?.text ?? null;
       // A feature card's tool call returns before the user answers it, so the answer rides their next message.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/860
@@ -977,7 +982,8 @@ export class AgentSession implements ChatStateHost, ChatView {
         webTabPromptBlock,
         projectContextBlock,
         leadingContextBlock,
-        projectContextUpdatesBlock
+        projectContextUpdatesBlock,
+        pathContext
       );
 
       // A delayed fallback still belongs to the first text prompt, even during a later reply. https://github.com/Brevilabs/obsidian-copilot-private/issues/714
@@ -1028,7 +1034,10 @@ export class AgentSession implements ChatStateHost, ChatView {
     }
   }
 
-  private priorHistoryBlock(userMessageId: string): ConversationHistoryBlock | null {
+  private priorHistoryBlock(
+    userMessageId: string,
+    pathContext: AgentPathContext | undefined
+  ): ConversationHistoryBlock | null {
     const app = this.getApp?.();
     const vaultBase = app ? getVaultBase(app) : null;
     return buildConversationHistoryBlock(
@@ -1038,8 +1047,22 @@ export class AgentSession implements ChatStateHost, ChatView {
       (image) => (app ? savedChatImagePath(app, getEffectiveConversationsFolder(), image) : null),
       // A project chat's agent works in the project folder, so the notes are named by full path.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/908
-      this.continuedFrom.map((note) => (vaultBase ? joinPosix(vaultBase, note) : note))
+      this.continuedFrom.map((note) => (vaultBase ? joinPosix(vaultBase, note) : note)),
+      pathContext
     );
+  }
+
+  private promptPathContext(): AgentPathContext | undefined {
+    const app = this.getApp?.();
+    const adapter = app?.vault?.adapter;
+    if (!app || !(adapter instanceof FileSystemAdapter) || !this.cwd) return undefined;
+    const vaultRoot = adapter.getBasePath().replace(/[\\/]+$/, "");
+    if (!vaultRoot) return undefined;
+    return {
+      vaultRoot,
+      cwd: this.cwd,
+      absolutePath: (vaultPath) => adapter.getFullPath(vaultPath),
+    };
   }
 
   private displayNameFor(backendId: BackendId): string {

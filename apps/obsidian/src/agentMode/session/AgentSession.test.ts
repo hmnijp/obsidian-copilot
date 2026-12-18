@@ -3864,6 +3864,32 @@ describe("AgentSession", () => {
       });
     });
 
+    describe("fork: project workspace note paths", () => {
+      it("sends a project workspace outside the vault absolute note paths and both roots", async () => {
+        const mock = makeMockBackend();
+        const sent = recordPrompts(mock);
+        const adapter = new FileSystemAdapter();
+        adapter.getBasePath = () => "/Users/me/Vault";
+        adapter.getFullPath = (path: string) => `/Users/me/Vault/${path}`;
+        const app = { vault: { adapter } } as unknown as App;
+        const session = makeSession(mock, {
+          cwd: "/Users/me/code/app",
+          getApp: () => app,
+        });
+
+        session.sendPrompt("summarize", {
+          notes: [mockTFile({ path: "Без названия 1.md" })],
+          urls: [],
+        });
+        await waitFor(() => expect(sent).toHaveLength(1));
+
+        const text = promptText(sent[0]);
+        expect(text).toContain("- /Users/me/Vault/Без названия 1.md");
+        expect(text).toContain("The vault root is `/Users/me/Vault`");
+        expect(text).toContain("your working directory is `/Users/me/code/app`");
+      });
+    });
+
     describe("cancel()", () => {
       it(`${ISSUE_943} drops the messages held for the end of the turn instead of sending them, and settles each one's turn as cancelled`, async () => {
         const mock = makeMockBackend();
