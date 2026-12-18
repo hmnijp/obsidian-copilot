@@ -184,6 +184,7 @@ describe("EditProjectModal", () => {
 
       expect(screen.queryByText(/context/i)).toBeNull();
       expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+        "Browse",
         "Cancel",
         "Save",
       ]);

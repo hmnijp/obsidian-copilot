@@ -69,6 +69,7 @@ import {
 } from "@/projects/state";
 import type { ProjectFileRecord } from "@/projects/type";
 import { getProjectContextSignature } from "@/projects/projectContextSignature";
+import { getVaultBasePath, isExternalWorkspacePath } from "@/utils/projectWorkspacePath";
 import { ProjectContentTracker } from "@/projects/projectContentTracker";
 import { buildProjectContextUpdatesBlock } from "@/context/contextUpdatesBlockBuilder";
 import { ensureAgentsFileForDiscovery } from "@/instructions/agentsFile";
@@ -481,21 +482,34 @@ export class AgentSessionManager {
       const scopedMarkdown = resolved.filter((entry): entry is MarkdownChatEntry => entry !== null);
       if (!index) {
         const items = scopedMarkdown.map((e) => e.item);
-        return items.length === 0 ? EMPTY_HISTORY_ITEMS : items;
+        return items.length === 0 ? EMPTY_HISTORY_ITEMS : this.withExternalProjectFlags(items);
       }
       const scopedNative = (await index.getEntries()).filter((e) => e.projectId === scope);
       const merged = mergeChatHistoryItems(scopedMarkdown, scopedNative);
-      return merged.length === 0 ? EMPTY_HISTORY_ITEMS : merged;
+      return merged.length === 0 ? EMPTY_HISTORY_ITEMS : this.withExternalProjectFlags(merged);
     }
 
     const merged = index
       ? mergeChatHistoryItems(markdownEntries, await index.getEntries())
       : markdownEntries.map((e) => e.item);
     // The new home lists archived projects' chats like any other: https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
-    if (scope !== EVERY_CHAT_SCOPE) return this.hideArchivedProjectChats(merged);
+    if (scope !== EVERY_CHAT_SCOPE)
+      return this.withExternalProjectFlags(this.hideArchivedProjectChats(merged));
     // A chat whose project was deleted cannot be opened, so the new home leaves it out of every list:
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1145
-    return merged.filter((item) => !item.projectId || getCachedProjectRecordById(item.projectId));
+    return this.withExternalProjectFlags(
+      merged.filter((item) => !item.projectId || getCachedProjectRecordById(item.projectId))
+    );
+  }
+
+  private withExternalProjectFlags(items: ChatHistoryItem[]): ChatHistoryItem[] {
+    const vaultBase = getVaultBasePath(this.app);
+    return items.map((item) => {
+      if (!item.projectId) return item;
+      const record = getCachedProjectRecordById(item.projectId);
+      if (!record || !isExternalWorkspacePath(record.project.workspace, vaultBase)) return item;
+      return { ...item, external: true };
+    });
   }
 
   // The global view drops every chat of an archived project; the project's own view still lists them.

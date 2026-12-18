@@ -4,6 +4,7 @@ import { logError } from "@/logger";
 import { ProjectFileManager } from "@/projects/ProjectFileManager";
 import { useArchivedProjects } from "@/projects/state";
 import { ArchivedProjectsList } from "@/projects/ui/ArchivedProjectsList";
+import { getVaultBasePath } from "@/utils/projectWorkspacePath";
 import { App, Notice } from "obsidian";
 import { createElement, type ReactElement } from "react";
 
@@ -20,6 +21,7 @@ function ArchivedProjects({ app }: { app: App }): ReactElement {
   return createElement(ArchivedProjectsList, {
     projects: useArchivedProjects(),
     onUnarchive: (project) => void unarchive(app, project),
+    vaultBasePath: getVaultBasePath(app),
   });
 }
 

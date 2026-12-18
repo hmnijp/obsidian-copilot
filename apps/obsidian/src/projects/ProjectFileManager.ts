@@ -33,6 +33,8 @@ import { App, normalizePath, TFile, TFolder, Vault } from "obsidian";
 import { ensureProjectsMigratedIfNeeded } from "@/projects/projectMigration";
 import type { StartupMigrationItem } from "@/services/startupMigration";
 
+export { openWorkspaceFolderPicker } from "@/projects/projectPaths";
+
 export class ProjectFileManager {
   private static instance: ProjectFileManager;
   private app: App;

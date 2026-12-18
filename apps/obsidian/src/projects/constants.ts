@@ -11,6 +11,7 @@ export const EMPTY_PROJECT_CONFIG: ProjectConfig = {
 };
 
 export const COPILOT_PROJECT_ID = "copilot-project-id";
+export const COPILOT_PROJECT_CWD = "copilot-project-cwd";
 export const COPILOT_PROJECT_NAME = "copilot-project-name";
 export const COPILOT_PROJECT_DESCRIPTION = "copilot-project-description";
 export const COPILOT_PROJECT_CREATED = "copilot-project-created";

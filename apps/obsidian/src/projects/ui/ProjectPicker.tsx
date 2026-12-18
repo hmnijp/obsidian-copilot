@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { logError } from "@/logger";
 import { createNamedProject } from "@/projects/ui/AgentProjectCreateForm";
 import { projectRowActions } from "@/projects/ui/AgentProjectRowActions";
+import { getVaultBasePath, isExternalWorkspacePath } from "@/utils/projectWorkspacePath";
 import {
   Archive,
   Check,
@@ -40,7 +41,10 @@ export interface ProjectPickerProps {
   focusInput: () => void;
   container: HTMLElement | null;
   onViewArchived: (onClosed: () => void) => void;
+  openWorkspacePicker?: (onPick: (folderPath: string) => void) => void;
 }
+
+const EXTERNAL_FOLDER_CLASS = "tw-text-error";
 
 const MENU_ROW_CLASS =
   "tw-h-8 tw-gap-2 tw-rounded-[6px] tw-px-2 tw-py-0 tw-text-ui-small tw-text-muted focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring [&>svg]:tw-size-3.5";
@@ -61,8 +65,10 @@ export function ProjectPicker({
   focusInput,
   container,
   onViewArchived,
+  openWorkspacePicker,
 }: ProjectPickerProps): React.ReactElement {
   const app = useApp();
+  const vaultBase = getVaultBasePath(app);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
@@ -102,7 +108,12 @@ export function ProjectPicker({
             type="button"
             className="clickable-icon tw-flex tw-h-6 tw-w-auto tw-min-w-0 tw-items-center tw-gap-1.5 tw-overflow-hidden tw-rounded-[6px] tw-py-0 tw-pl-1 tw-pr-1.5 tw-text-sm tw-font-normal tw-text-muted tw-opacity-100 tw-shadow-none [corner-shape:round] hover:tw-bg-modifier-hover hover:tw-text-normal focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring data-[state=open]:tw-bg-modifier-hover data-[state=open]:tw-text-normal [&_svg]:tw-opacity-100"
           >
-            <Folder className="tw-size-3.5 tw-shrink-0" />
+            <Folder
+              className={cn(
+                "tw-size-3.5 tw-shrink-0",
+                isExternalWorkspacePath(picked?.workspace, vaultBase) && EXTERNAL_FOLDER_CLASS
+              )}
+            />
             <span
               className={cn(
                 "tw-min-w-0 tw-truncate",
@@ -157,8 +168,9 @@ export function ProjectPicker({
           {creating ? (
             <NewProjectForm
               onCancel={() => setCreating(false)}
-              onCreate={async (name) => {
-                choose(await createNamedProject(app, name));
+              openWorkspacePicker={openWorkspacePicker}
+              onCreate={async (name, workspace) => {
+                choose(await createNamedProject(app, name, workspace));
               }}
             />
           ) : (
@@ -252,6 +264,7 @@ interface ProjectRowProps {
 
 function ProjectRow({ project, picked, onChoose, onAction }: ProjectRowProps) {
   const app = useApp();
+  const external = isExternalWorkspacePath(project.workspace, getVaultBasePath(app));
   const actions = projectRowActions({ app, project });
   const act = (run: () => void) => () => {
     onAction();
@@ -264,7 +277,7 @@ function ProjectRow({ project, picked, onChoose, onAction }: ProjectRowProps) {
         onSelect={onChoose}
         className={cn(MENU_ROW_CLASS, "tw-min-w-0 tw-flex-1 focus:tw-bg-transparent")}
       >
-        <Folder />
+        <Folder className={external ? EXTERNAL_FOLDER_CLASS : undefined} />
         <span className="tw-min-w-0 tw-flex-1 tw-truncate">{project.name}</span>
         {picked && <Check data-picked />}
       </DropdownMenuItem>
@@ -317,11 +330,13 @@ function ProjectRow({ project, picked, onChoose, onAction }: ProjectRowProps) {
 
 interface NewProjectFormProps {
   onCancel: () => void;
-  onCreate: (name: string) => Promise<void>;
+  onCreate: (name: string, workspace?: string) => Promise<void>;
+  openWorkspacePicker?: (onPick: (folderPath: string) => void) => void;
 }
 
-function NewProjectForm({ onCancel, onCreate }: NewProjectFormProps) {
+function NewProjectForm({ onCancel, onCreate, openWorkspacePicker }: NewProjectFormProps) {
   const [name, setName] = useState("");
+  const [workspace, setWorkspace] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const titleId = useId();
@@ -331,7 +346,8 @@ function NewProjectForm({ onCancel, onCreate }: NewProjectFormProps) {
     if (!canCreate) return;
     setSaving(true);
     try {
-      await onCreate(name.trim());
+      const trimmedWorkspace = workspace.trim();
+      await onCreate(name.trim(), trimmedWorkspace || undefined);
     } catch (failure) {
       logError("[Projects] creating a project from the project picker failed", failure);
       setError(err2String(failure));
@@ -373,6 +389,39 @@ function NewProjectForm({ onCancel, onCreate }: NewProjectFormProps) {
           className="!tw-h-[30px] !tw-rounded-[6px] !tw-bg-primary !tw-px-2 !tw-text-ui-small md:!tw-text-ui-small"
         />
         {error && <div className="tw-text-ui-smaller tw-text-error">{error}</div>}
+      </div>
+      <div className="tw-flex tw-flex-col tw-gap-1">
+        <label htmlFor={`${nameId}-workspace`} className="tw-text-ui-smaller tw-text-muted">
+          Workspace
+        </label>
+        <Input
+          id={`${nameId}-workspace`}
+          type="text"
+          value={workspace}
+          placeholder="Default (project folder)"
+          onChange={(event) => setWorkspace(event.target.value)}
+          className="!tw-h-[30px] !tw-rounded-[6px] !tw-bg-primary !tw-px-2 !tw-text-ui-small md:!tw-text-ui-small"
+        />
+        {openWorkspacePicker && (
+          <div className="tw-flex tw-justify-end tw-gap-1.5">
+            <button
+              type="button"
+              onClick={() => openWorkspacePicker((folderPath) => setWorkspace(folderPath))}
+              className={cn(FORM_BUTTON_CLASS, "tw-bg-modifier-hover tw-text-normal")}
+            >
+              Browse
+            </button>
+            {workspace && (
+              <button
+                type="button"
+                onClick={() => setWorkspace("")}
+                className={cn(FORM_BUTTON_CLASS, "tw-text-muted")}
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        )}
       </div>
       <div className="tw-flex tw-justify-end tw-gap-1.5">
         <button

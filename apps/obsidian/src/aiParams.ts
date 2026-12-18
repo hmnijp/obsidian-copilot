@@ -43,6 +43,7 @@ export interface ProjectConfig {
   created: number;
   UsageTimestamps: number;
   archivedAt?: number;
+  workspace?: string;
 }
 
 export interface ModelConfig {

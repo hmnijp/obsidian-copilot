@@ -2,6 +2,15 @@ import { PROJECT_CONFIG_FILE_NAME, PROJECTS_UNSUPPORTED_FOLDER_NAME } from "@/pr
 import { getEffectiveProjectsFolder } from "@/settings/copilotFolder";
 import { normalizePath, TAbstractFile, TFile, Vault } from "obsidian";
 
+export function openWorkspaceFolderPicker(
+  app: import("obsidian").App,
+  options: import("@/projects/workspaceFolderPicker").VaultFolderPickerOptions
+): void {
+  void import("@/projects/workspaceFolderPicker").then(({ openWorkspaceFolderPicker: open }) => {
+    open(app, options);
+  });
+}
+
 export function getProjectsFolder(): string {
   return getEffectiveProjectsFolder();
 }

@@ -40,18 +40,22 @@ type SearchPlugin = Pick<
 >;
 
 class NewProjectModal extends ReactModal {
+  private readonly ownerApp: App;
+
   constructor(
     app: App,
-    private readonly create: (name: string) => Promise<void>
+    private readonly create: (name: string, workspace?: string) => Promise<void>
   ) {
     super(app, "New project");
+    this.ownerApp = app;
   }
 
   protected renderContent(close: () => void): ReactElement {
     return (
       <AgentProjectCreateForm
-        onSave={async ({ name }) => {
-          await this.create(name);
+        app={this.ownerApp}
+        onSave={async ({ name, workspace }) => {
+          await this.create(name, workspace);
           close();
         }}
         onCancel={close}
@@ -249,8 +253,8 @@ export async function createCopilotSearchHome(
       "New project",
       "Makes a project and starts a chat in it.",
       () =>
-        new NewProjectModal(plugin.app, async (name) => {
-          const projectId = await createNamedProject(plugin.app, name);
+        new NewProjectModal(plugin.app, async (name, workspace) => {
+          const projectId = await createNamedProject(plugin.app, name, workspace);
           // The home moves its empty chat to the project its next chat starts in, so the new project is made that one first.
           // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
           rememberLastProject(projectId);

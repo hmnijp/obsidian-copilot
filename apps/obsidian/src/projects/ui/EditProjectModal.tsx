@@ -13,7 +13,7 @@ import {
   writeAgentsFile,
 } from "@/instructions/agentsFile";
 import { logError } from "@/logger";
-import { getProjectAnchorFromConfigPath } from "@/projects/projectPaths";
+import { getProjectAnchorFromConfigPath, openWorkspaceFolderPicker } from "@/projects/projectPaths";
 import { getCachedProjectRecordById } from "@/projects/state";
 import { err2String } from "@/utils";
 import { App, Notice } from "obsidian";
@@ -23,12 +23,15 @@ import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 export interface EditProjectFormProps {
   name: string;
   description: string;
+  workspace: string;
   instructions: string | null;
   showNameError: boolean;
   isSubmitting: boolean;
   onNameChange: (name: string) => void;
   onNameBlur: () => void;
   onDescriptionChange: (description: string) => void;
+  onWorkspaceChange: (workspace: string) => void;
+  onBrowseWorkspace?: () => void;
   onInstructionsChange: (instructions: string) => void;
   onSave: () => void;
   onCancel: () => void;
@@ -37,12 +40,15 @@ export interface EditProjectFormProps {
 export function EditProjectForm({
   name,
   description,
+  workspace,
   instructions,
   showNameError,
   isSubmitting,
   onNameChange,
   onNameBlur,
   onDescriptionChange,
+  onWorkspaceChange,
+  onBrowseWorkspace,
   onInstructionsChange,
   onSave,
   onCancel,
@@ -81,6 +87,43 @@ export function EditProjectForm({
           onChange={(e) => onDescriptionChange(e.target.value)}
           className="tw-w-full"
         />
+      </FormField>
+
+      <FormField
+        label="Workspace"
+        description="Folder the agent works in. Leave empty for the project folder."
+      >
+        <div className="tw-flex tw-flex-col tw-gap-2">
+          <Input
+            type="text"
+            value={workspace}
+            onChange={(e) => onWorkspaceChange(e.target.value)}
+            placeholder="Default (project folder)"
+            className="tw-w-full"
+          />
+          {onBrowseWorkspace && (
+            <div className="tw-flex tw-justify-end tw-gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={onBrowseWorkspace}
+                disabled={isSubmitting}
+              >
+                Browse
+              </Button>
+              {workspace && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => onWorkspaceChange("")}
+                  disabled={isSubmitting}
+                >
+                  Clear
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
       </FormField>
 
       {instructions !== null && (
@@ -147,9 +190,11 @@ export function EditProjectModalContent({
 
   const handleSave = async () => {
     const trimmedName = formData.name?.trim() ?? "";
-    const saveData = {
+    const trimmedWorkspace = (formData.workspace ?? "").trim();
+    const saveData: ProjectConfig = {
       ...formData,
       name: trimmedName,
+      workspace: trimmedWorkspace || undefined,
       ...(draftOwnsLegacyPrompt ? { systemPrompt: "" } : {}),
     };
 
@@ -192,12 +237,19 @@ export function EditProjectModalContent({
     <EditProjectForm
       name={formData.name}
       description={formData.description ?? ""}
+      workspace={formData.workspace ?? ""}
       instructions={instructions}
       showNameError={touched.name && !formData.name}
       isSubmitting={isSubmitting}
       onNameChange={(name) => setFormData((prev) => ({ ...prev, name }))}
       onNameBlur={() => setTouched({ name: true })}
       onDescriptionChange={(description) => setFormData((prev) => ({ ...prev, description }))}
+      onWorkspaceChange={(workspace) => setFormData((prev) => ({ ...prev, workspace }))}
+      onBrowseWorkspace={() =>
+        openWorkspaceFolderPicker(app, {
+          onPick: (folderPath) => setFormData((prev) => ({ ...prev, workspace: folderPath })),
+        })
+      }
       onInstructionsChange={setInstructions}
       onSave={safeAsyncHandler(handleSave)}
       onCancel={onCancel}

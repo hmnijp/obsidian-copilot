@@ -33,6 +33,7 @@ export interface ChatHistoryItem {
   backendId?: string;
   sessionId?: string;
   projectId?: string;
+  external?: boolean;
   agent?: string;
   needsAttention?: boolean;
   pinnedAt?: number;

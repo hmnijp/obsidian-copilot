@@ -2,6 +2,7 @@ import { ProjectConfig } from "@/aiParams";
 import {
   COPILOT_PROJECT_ARCHIVED_AT,
   COPILOT_PROJECT_CREATED,
+  COPILOT_PROJECT_CWD,
   COPILOT_PROJECT_DESCRIPTION,
   COPILOT_PROJECT_EXCLUSIONS,
   COPILOT_PROJECT_ID,
@@ -61,6 +62,9 @@ export async function writeProjectFrontmatter(
     frontmatter[COPILOT_PROJECT_YOUTUBE_URLS] = youtubeUrls;
     frontmatter[COPILOT_PROJECT_CREATED] = timestamps.createdMs;
     frontmatter[COPILOT_PROJECT_LAST_USED] = timestamps.lastUsedMs;
+    const workspace = (project.workspace ?? "").trim();
+    if (workspace) frontmatter[COPILOT_PROJECT_CWD] = workspace;
+    else delete frontmatter[COPILOT_PROJECT_CWD];
   });
 }
 
@@ -166,6 +170,7 @@ export async function parseProjectConfigFile(
   );
   const lastUsedMs = coerceFrontmatterNumber(frontmatter?.[COPILOT_PROJECT_LAST_USED], 0);
   const archivedAtMs = coerceFrontmatterNumber(frontmatter?.[COPILOT_PROJECT_ARCHIVED_AT], 0);
+  const workspace = coerceFrontmatterString(frontmatter?.[COPILOT_PROJECT_CWD]).trim();
 
   return {
     project: {
@@ -183,6 +188,7 @@ export async function parseProjectConfigFile(
       created: Number.isFinite(createdMs) && createdMs > 0 ? createdMs : 0,
       UsageTimestamps: Number.isFinite(lastUsedMs) && lastUsedMs > 0 ? lastUsedMs : 0,
       ...(archivedAtMs > 0 ? { archivedAt: archivedAtMs } : {}),
+      ...(workspace ? { workspace } : {}),
     },
     filePath: file.path,
     folderName,

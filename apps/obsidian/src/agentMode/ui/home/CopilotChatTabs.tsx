@@ -26,6 +26,7 @@ export interface CopilotChatTabItem {
   status: SessionStatus;
   active: boolean;
   backendId?: string;
+  external?: boolean;
   teammate?: RecentChatCardTeammate;
 }
 

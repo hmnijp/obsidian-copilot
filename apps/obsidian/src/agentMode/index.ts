@@ -12,7 +12,7 @@ import {
 } from "@/settings/model";
 import { openCopilotSettings } from "@/settings/openSettings";
 import { ChatTabsOnboardingModal } from "@/components/modals/ChatTabsOnboardingModal";
-import { useCallback } from "react";
+import { createElement, useCallback, type ComponentProps } from "react";
 import { useApp } from "@/context";
 import { deriveSkillsFolder } from "@/settings/copilotFolder";
 import { subscribeToSystemPromptChange } from "@/system-prompts/state";
@@ -112,6 +112,7 @@ import { useNewChatProject } from "@/projects/newChatProject";
 import { ArchivedProjectsModal } from "@/projects/archivedProjectsModal";
 import { ChatProjectButton } from "@/projects/ui/ProjectInfoPopover";
 import { ProjectPicker } from "@/projects/ui/ProjectPicker";
+import { openWorkspaceFolderPicker } from "@/projects/workspaceFolderPicker";
 import { useProjectNamesById } from "@/projects/state";
 import { FEEDBACK_OFFER_EXTENSION } from "@/agentMode/session/feedback/feedbackOffer";
 import { SIGN_IN_OFFER_EXTENSION } from "@/agentMode/session/signInOffer";
@@ -169,12 +170,22 @@ function isAgentModeEnabled(): boolean {
   return !Platform.isMobile;
 }
 
+function ProjectPickerWithWorkspace(props: ComponentProps<typeof ProjectPicker>) {
+  const app = useApp();
+  return createElement(ProjectPicker, {
+    ...props,
+    openWorkspacePicker: (onPick: (folderPath: string) => void) => {
+      openWorkspaceFolderPicker(app, { onPick });
+    },
+  });
+}
+
 export const copilotHomeFeatures: CopilotHomeFeatures = {
   CustomAgentsProvider: CustomAgentStoreContext.Provider,
   useTeammates: useAgentHomeTeammates,
   useProfile: useAgentHomeProfile,
   TeammatePicker,
-  ProjectPicker,
+  ProjectPicker: ProjectPickerWithWorkspace,
   useNewChatProject,
   ChatProject: ChatProjectButton,
   openArchivedProjects: (app, onClosed) => new ArchivedProjectsModal(app, onClosed).open(),

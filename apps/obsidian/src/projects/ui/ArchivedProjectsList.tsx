@@ -1,6 +1,7 @@
 import type { AgentChatViewProps } from "@/agentMode/ui/AgentChatView";
 import { Input } from "@/components/ui/input";
 import { ProjectFolderIcon } from "@/projects/ui/ProjectFolderIcon";
+import { isExternalWorkspacePath } from "@/utils/projectWorkspacePath";
 import { Search } from "lucide-react";
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 
@@ -9,12 +10,15 @@ type ArchivedProject = NonNullable<AgentChatViewProps["project"]>;
 export interface ArchivedProjectsListProps {
   projects: readonly ArchivedProject[];
   onUnarchive: (project: ArchivedProject) => void;
+  vaultBasePath?: string | null;
 }
 
 export function ArchivedProjectsList({
   projects,
   onUnarchive,
+  vaultBasePath,
 }: ArchivedProjectsListProps): React.ReactElement {
+  const vaultBase = vaultBasePath ?? null;
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
@@ -61,7 +65,9 @@ export function ArchivedProjectsList({
               className="tw-group tw-flex tw-h-10 tw-items-center tw-gap-2.5 tw-rounded-md tw-px-2 focus-within:tw-bg-modifier-hover hover:tw-bg-modifier-hover"
             >
               <span className="tw-flex tw-min-w-0 tw-flex-1 tw-items-center tw-gap-2.5 tw-text-ui-medium tw-text-normal">
-                <ProjectFolderIcon />
+                <ProjectFolderIcon
+                  external={isExternalWorkspacePath(project.workspace, vaultBase)}
+                />
                 <span className="tw-min-w-0 tw-truncate" title={project.name}>
                   {project.name}
                 </span>

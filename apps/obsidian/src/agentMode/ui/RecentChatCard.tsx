@@ -270,7 +270,7 @@ function ChangedFiles({ files, onOpenFile }: ChangedFilesProps): React.ReactElem
 }
 
 interface ChatFaceProps {
-  item: Pick<ChatHistoryItem, "backendId">;
+  item: Pick<ChatHistoryItem, "backendId" | "external">;
   teammate: RecentChatCardTeammate | undefined;
 }
 
@@ -304,7 +304,7 @@ export function ChatAvatar({
         tileClassName
       )}
     >
-      <AgentIcon className={iconClassName} />
+      <AgentIcon className={cn(iconClassName, item.external && "tw-text-error")} />
     </span>
   );
 }
