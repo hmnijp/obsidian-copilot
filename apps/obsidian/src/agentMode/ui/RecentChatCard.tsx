@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { formatCompactRelativeTime } from "@/utils/formatRelativeTime";
+import { EXTERNAL_PROJECT_ICON_CLASS } from "@/utils/projectWorkspacePath";
 import { Archive, Check, CircleAlert, FileText, Hand, Pin } from "lucide-react";
 import React, { memo, useId, useLayoutEffect, useRef, useState } from "react";
 
@@ -304,7 +305,7 @@ export function ChatAvatar({
         tileClassName
       )}
     >
-      <AgentIcon className={cn(iconClassName, item.external && "tw-text-error")} />
+      <AgentIcon className={cn(iconClassName, item.external && EXTERNAL_PROJECT_ICON_CLASS)} />
     </span>
   );
 }

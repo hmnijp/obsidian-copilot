@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { EXTERNAL_PROJECT_ICON_CLASS } from "@/utils/projectWorkspacePath";
 import { Folder } from "lucide-react";
 import React from "react";
 
@@ -14,7 +15,11 @@ export function ProjectFolderIcon({
   return (
     <Folder
       aria-hidden="true"
-      className={cn("tw-size-4 tw-shrink-0 tw-text-muted", external && "tw-text-error", className)}
+      className={cn(
+        "tw-size-4 tw-shrink-0 tw-text-muted",
+        external && EXTERNAL_PROJECT_ICON_CLASS,
+        className
+      )}
     />
   );
 }

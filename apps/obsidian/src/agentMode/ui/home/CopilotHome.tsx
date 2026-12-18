@@ -39,6 +39,7 @@ import { ChatInputProvider, useChatInput } from "@/context/ChatInputContext";
 import { useIsShorterThan } from "@/hooks/useIsShorterThan";
 import { cn } from "@/lib/utils";
 import { buildNativeChatId } from "@/utils/nativeChatId";
+import { getVaultBasePath, isExternalWorkspacePath } from "@/utils/projectWorkspacePath";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 import React, {
   useCallback,
@@ -315,6 +316,16 @@ function CopilotHomeInternal({
     chatHistoryItems,
     archivedChatItems
   );
+  const vaultBasePath = getVaultBasePath(plugin.app);
+  const filterProjects = useMemo(
+    () =>
+      newChatProject.projects.map((project) => ({
+        id: project.id,
+        name: project.name,
+        external: isExternalWorkspacePath(project.workspace, vaultBasePath),
+      })),
+    [newChatProject.projects, vaultBasePath]
+  );
   const { openChat } = profile;
   // Opening a chat swaps in its input and removes the card that had focus, so the keyboard would drop to the page.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
@@ -524,7 +535,7 @@ function CopilotHomeInternal({
                 filter={chatFilter}
                 onChange={setChatFilter}
                 teammates={teammates.agents}
-                projects={newChatProject.projects}
+                projects={filterProjects}
                 container={rootEl}
               />
             }

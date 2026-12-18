@@ -9,15 +9,18 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { Check, Folder, Folders, ListFilter, Users } from "lucide-react";
+import { Check, Folder, Folders, ListFilter, MessageSquare, Users } from "lucide-react";
 import React, { useEffect, useMemo, useState } from "react";
+import { EXTERNAL_PROJECT_ICON_CLASS } from "@/utils/projectWorkspacePath";
 
 export const NO_PROJECT = Symbol("No project");
+export const QUICK_CHATS = Symbol("Quick chats");
+const QUICK_CHATS_STORED = "__quick_chats__";
 export const HOME_CHAT_FILTER_STORAGE_KEY = "copilot:home-chat-filter:v1";
 
 export interface HomeChatFilter {
   teammate: string | null;
-  project: string | typeof NO_PROJECT | null;
+  project: string | typeof NO_PROJECT | typeof QUICK_CHATS | null;
 }
 
 type VaultStorage = Pick<
@@ -34,6 +37,7 @@ export interface FilterTeammate {
 export interface FilterProject {
   id: string;
   name: string;
+  external?: boolean;
 }
 
 export interface CopilotHomeFilterProps {
@@ -60,9 +64,11 @@ export function filterHomeChats(
   const filtered = items.filter((item) => {
     if (filter.teammate !== null && item.agent !== filter.teammate) return false;
     if (filter.project === null) return true;
-    // No project keeps every chat whose card shows no project, a deleted project's chats included.
+    if (filter.project === QUICK_CHATS) return item.quick === true;
+    // No project keeps every agent chat whose card shows no project, a deleted project's chats included.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1138
-    if (filter.project === NO_PROJECT) return !(item.projectId && projectNamesById[item.projectId]);
+    if (filter.project === NO_PROJECT)
+      return !item.quick && !(item.projectId && projectNamesById[item.projectId]);
     return item.projectId === filter.project;
   });
   return filtered.length === 0 ? NO_CHATS : filtered;
@@ -80,8 +86,15 @@ function loadFilter(storage: VaultStorage): HomeChatFilter {
   const saved: unknown = storage.loadLocalStorage(HOME_CHAT_FILTER_STORAGE_KEY);
   if (typeof saved !== "object" || saved === null) return NO_FILTER;
   const { teammate, project } = saved as Record<string, unknown>;
-  if (!isPick(teammate) || !(isPick(project) || project === false)) return NO_FILTER;
-  return filterOf(teammate, project === false ? NO_PROJECT : project);
+  if (
+    !isPick(teammate) ||
+    !(isPick(project) || project === false || project === QUICK_CHATS_STORED)
+  )
+    return NO_FILTER;
+  return filterOf(
+    teammate,
+    project === false ? NO_PROJECT : project === QUICK_CHATS_STORED ? QUICK_CHATS : project
+  );
 }
 
 function keepOffered(
@@ -115,7 +128,12 @@ export function useHomeChatFilter(
   const kept = keepOffered(filter, teammates, projects);
   if (kept !== filter) setFilter(kept);
   useEffect(() => {
-    const project = kept.project === NO_PROJECT ? false : kept.project;
+    const project =
+      kept.project === NO_PROJECT
+        ? false
+        : kept.project === QUICK_CHATS
+          ? QUICK_CHATS_STORED
+          : kept.project;
     storage.saveLocalStorage(HOME_CHAT_FILTER_STORAGE_KEY, { teammate: kept.teammate, project });
   }, [storage, kept]);
   return [kept, setFilter];
@@ -242,10 +260,16 @@ export function CopilotHomeFilter({
           picked={filter.project === NO_PROJECT}
           onSelect={() => pickProject(NO_PROJECT)}
         />
+        <FilterRow
+          icon={<MessageSquare />}
+          label="Quick chats"
+          picked={filter.project === QUICK_CHATS}
+          onSelect={() => pickProject(QUICK_CHATS)}
+        />
         {projects.map((project) => (
           <FilterRow
             key={project.id}
-            icon={<Folder />}
+            icon={<Folder className={project.external ? EXTERNAL_PROJECT_ICON_CLASS : undefined} />}
             label={project.name}
             picked={filter.project === project.id}
             onSelect={() => pickProject(project.id)}

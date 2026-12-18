@@ -4,6 +4,7 @@ import {
   NO_FILTER,
   HOME_CHAT_FILTER_STORAGE_KEY,
   NO_PROJECT,
+  QUICK_CHATS,
   useFilteredHome,
   useHomeChatFilter,
   type FilterProject,
@@ -44,6 +45,7 @@ const ROADMAP = chat("roadmap", { agent: "maya", projectId: "kyoto" });
 const PLAIN = chat("plain");
 const GONE_PROJECT = chat("gone", { agent: "maya", projectId: "deleted-project" });
 const GLOBAL = chat("global", { agent: "coco", projectId: "__global__" });
+const QUICK = chat("quick", { quick: true });
 const ALL = [ANNOUNCEMENT, CUT, ROADMAP, PLAIN, GONE_PROJECT, GLOBAL];
 
 function fakeVaultStorage(saved?: unknown): Pick<App, "loadLocalStorage" | "saveLocalStorage"> {
@@ -59,14 +61,18 @@ function titles(items: readonly ChatHistoryItem[]): string[] {
   return items.map((item) => item.title);
 }
 
-function renderFilter(filter: HomeChatFilter = NO_FILTER, teammates = TEAMMATES) {
+function renderFilter(
+  filter: HomeChatFilter = NO_FILTER,
+  teammates = TEAMMATES,
+  projects: readonly FilterProject[] = PICKER_PROJECTS
+) {
   const onChange = jest.fn();
   render(
     <CopilotHomeFilter
       filter={filter}
       onChange={onChange}
       teammates={teammates}
-      projects={PICKER_PROJECTS}
+      projects={projects}
       container={null}
     />
   );
@@ -119,6 +125,16 @@ describe("CopilotHomeFilter", () => {
       ).toEqual(["cut", "plain", "gone", "global"]);
     });
 
+    it("fork: keeps under Quick chats only quick chats, and leaves them out of No project", () => {
+      const withQuick = [...ALL, QUICK];
+      expect(
+        titles(filterHomeChats(withQuick, { teammate: null, project: QUICK_CHATS }, PROJECT_NAMES))
+      ).toEqual(["quick"]);
+      expect(
+        titles(filterHomeChats(withQuick, { teammate: null, project: NO_PROJECT }, PROJECT_NAMES))
+      ).toEqual(["cut", "plain", "gone", "global"]);
+    });
+
     it(`keeps only the chats that match both a teammate and a project (${ISSUE})`, () => {
       expect(
         titles(filterHomeChats(ALL, { teammate: "maya", project: NO_PROJECT }, PROJECT_NAMES))
@@ -145,6 +161,14 @@ describe("CopilotHomeFilter", () => {
         teammate: "maya",
         project: false,
       });
+
+      act(() => result.current[1]({ teammate: null, project: QUICK_CHATS }));
+      rerender();
+
+      expect(app.loadLocalStorage(HOME_CHAT_FILTER_STORAGE_KEY)).toEqual({
+        teammate: null,
+        project: "__quick_chats__",
+      });
     });
 
     it(`restores the saved filter when the home mounts again, as after a restart (${ISSUE})`, () => {
@@ -162,9 +186,17 @@ describe("CopilotHomeFilter", () => {
           PICKER_PROJECTS
         )
       );
+      const quickChats = renderHook(() =>
+        useHomeChatFilter(
+          fakeVaultStorage({ teammate: null, project: "__quick_chats__" }),
+          TEAMMATES,
+          PICKER_PROJECTS
+        )
+      );
 
       expect(project.result.current[0]).toEqual({ teammate: "coco", project: "fall" });
       expect(noProject.result.current[0]).toEqual({ teammate: null, project: NO_PROJECT });
+      expect(quickChats.result.current[0]).toEqual({ teammate: null, project: QUICK_CHATS });
     });
 
     it.each([
@@ -266,6 +298,7 @@ describe("CopilotHomeFilter", () => {
         "Maya",
         "All projects",
         "No project",
+        "Quick chats",
         "Trip to Kyoto",
         "Fall launch",
       ]);
@@ -313,6 +346,26 @@ describe("CopilotHomeFilter", () => {
       expect(screen.queryByText("Teammate")).toBeNull();
       expect(screen.queryByRole("menuitemradio", { name: "Everyone" })).toBeNull();
       expect(rowNames()[0]).toBe("All projects");
+    });
+
+    it("fork: filters to Quick chats and marks an external project's folder with the accent color", () => {
+      const { onChange } = renderFilter(NO_FILTER, TEAMMATES, [
+        { id: "kyoto", name: "Trip to Kyoto", external: true },
+        { id: "fall", name: "Fall launch" },
+      ]);
+      openFilter();
+      fireEvent.click(screen.getByRole("menuitemradio", { name: "Quick chats" }));
+      expect(onChange).toHaveBeenLastCalledWith({ teammate: null, project: QUICK_CHATS });
+
+      openFilter();
+      const externalRow = screen.getByRole("menuitemradio", { name: "Trip to Kyoto" });
+      const plainRow = screen.getByRole("menuitemradio", { name: "Fall launch" });
+      expect(externalRow.querySelector("svg")?.getAttribute("class")).toContain(
+        "tw-text-[color:var(--color-cyan)]"
+      );
+      expect(plainRow.querySelector("svg")?.getAttribute("class")).not.toContain(
+        "tw-text-[color:var(--color-cyan)]"
+      );
     });
   });
 });

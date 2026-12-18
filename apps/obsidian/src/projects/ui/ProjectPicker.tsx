@@ -16,7 +16,11 @@ import { cn } from "@/lib/utils";
 import { logError } from "@/logger";
 import { createNamedProject } from "@/projects/ui/AgentProjectCreateForm";
 import { projectRowActions } from "@/projects/ui/AgentProjectRowActions";
-import { getVaultBasePath, isExternalWorkspacePath } from "@/utils/projectWorkspacePath";
+import {
+  EXTERNAL_PROJECT_ICON_CLASS,
+  getVaultBasePath,
+  isExternalWorkspacePath,
+} from "@/utils/projectWorkspacePath";
 import {
   Archive,
   Check,
@@ -43,8 +47,6 @@ export interface ProjectPickerProps {
   onViewArchived: (onClosed: () => void) => void;
   openWorkspacePicker?: (onPick: (folderPath: string) => void) => void;
 }
-
-const EXTERNAL_FOLDER_CLASS = "tw-text-error";
 
 const MENU_ROW_CLASS =
   "tw-h-8 tw-gap-2 tw-rounded-[6px] tw-px-2 tw-py-0 tw-text-ui-small tw-text-muted focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring [&>svg]:tw-size-3.5";
@@ -111,7 +113,7 @@ export function ProjectPicker({
             <Folder
               className={cn(
                 "tw-size-3.5 tw-shrink-0",
-                isExternalWorkspacePath(picked?.workspace, vaultBase) && EXTERNAL_FOLDER_CLASS
+                isExternalWorkspacePath(picked?.workspace, vaultBase) && EXTERNAL_PROJECT_ICON_CLASS
               )}
             />
             <span
@@ -277,7 +279,7 @@ function ProjectRow({ project, picked, onChoose, onAction }: ProjectRowProps) {
         onSelect={onChoose}
         className={cn(MENU_ROW_CLASS, "tw-min-w-0 tw-flex-1 focus:tw-bg-transparent")}
       >
-        <Folder className={external ? EXTERNAL_FOLDER_CLASS : undefined} />
+        <Folder className={external ? EXTERNAL_PROJECT_ICON_CLASS : undefined} />
         <span className="tw-min-w-0 tw-flex-1 tw-truncate">{project.name}</span>
         {picked && <Check data-picked />}
       </DropdownMenuItem>
