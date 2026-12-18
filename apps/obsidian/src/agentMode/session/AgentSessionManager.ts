@@ -60,8 +60,15 @@ import { applyModeSpec } from "./modeApply";
 import { modelCatalogSignature } from "./translateBackendState";
 import { GLOBAL_SCOPE, type ProjectScopeId } from "./scope";
 import { EVERY_CHAT_SCOPE } from "./types";
-import { OrphanedProjectError, pickScopeNeighbor, resolveSessionScopeCwd } from "./sessionScope";
+import {
+  OrphanedProjectError,
+  pickScopeNeighbor,
+  resolveProjectIdForCwd,
+  resolveProjectIdForWorkspaceCwd,
+  resolveSessionScopeCwd,
+} from "./sessionScope";
 import type { ProjectCwdFallbackReason, ProjectCwdResolution } from "./projectCwd";
+import { fetchOpencodeSessions, type OpencodeSessionSummary } from "./opencodeSessionsSource";
 import {
   getCachedProjectRecordById,
   getCachedProjectRecords,
@@ -231,6 +238,7 @@ export class AgentSessionManager {
   readonly drafts: AgentInputDraftStore;
   private readonly resumedSessionPromiseById = new Map<string, Promise<AgentSession | null>>();
   private latestHistoryLoadRequestId = 0;
+  private opencodeSessionsCache: { at: number; sessions: OpencodeSessionSummary[] } | null = null;
   private pendingCreates = 0;
   private listeners = new Set<() => void>();
   private disposed = false;
@@ -440,6 +448,8 @@ export class AgentSessionManager {
     const index = this.opts.sessionIndex;
     if (!persistence && !index) return EMPTY_HISTORY_ITEMS;
 
+    await this.discoverOpencodeSessions();
+
     const liveAttentionPaths = this.collectLiveAttentionPaths();
 
     let files: TFile[] = [];
@@ -500,6 +510,64 @@ export class AgentSessionManager {
     return this.withExternalProjectFlags(
       merged.filter((item) => !item.projectId || getCachedProjectRecordById(item.projectId))
     );
+  }
+
+  private async discoverOpencodeSessions(): Promise<void> {
+    const index = this.opts.sessionIndex;
+    if (!index) return;
+    const adapter = this.app.vault.adapter;
+    if (!(adapter instanceof FileSystemAdapter)) return;
+    const vaultBasePath = adapter.getBasePath();
+    const descriptor = this.resolveDescriptor("opencode");
+    const probeSessionId = descriptor.getProbeSessionId?.(getSettings());
+
+    const sessions = await this.listOpencodeSessions();
+    if (sessions.length === 0) return;
+
+    const seen = new Set<string>();
+    const discovered = [];
+    for (const s of sessions) {
+      if (probeSessionId && s.sessionId === probeSessionId) continue;
+      if (seen.has(s.sessionId)) continue;
+      if (!s.title || s.title.startsWith("New session")) continue;
+      const normalizedCwd = s.cwd.replace(/[/\\]+$/, "").toLowerCase();
+      const normalizedVault = vaultBasePath.replace(/[/\\]+$/, "").toLowerCase();
+      let projectId: ProjectScopeId | undefined;
+      if (normalizedCwd === normalizedVault) {
+        projectId = undefined;
+      } else {
+        projectId =
+          resolveProjectIdForWorkspaceCwd(vaultBasePath, s.cwd) ??
+          resolveProjectIdForCwd(vaultBasePath, s.cwd);
+        if (!projectId) continue;
+      }
+      seen.add(s.sessionId);
+      const timestamp = s.updatedAtMs > 0 ? s.updatedAtMs : Date.now();
+      discovered.push({
+        backendId: "opencode" as BackendId,
+        sessionId: s.sessionId,
+        title: s.title,
+        createdAtMs: timestamp,
+        lastAccessedAtMs: timestamp,
+        projectId: projectId ?? GLOBAL_SCOPE,
+      });
+    }
+
+    for (const entry of discovered) {
+      const existing = await index.getEntry(entry.backendId, entry.sessionId);
+      if (existing) continue;
+      await index.recordSession(entry);
+    }
+  }
+
+  private async listOpencodeSessions(): Promise<OpencodeSessionSummary[]> {
+    const binaryPath = getSettings().agentMode?.backends?.opencode?.binaryPath;
+    if (!binaryPath) return [];
+    const cached = this.opencodeSessionsCache;
+    if (cached && Date.now() - cached.at < 10_000) return cached.sessions;
+    const sessions = await fetchOpencodeSessions({ binaryPath });
+    this.opencodeSessionsCache = { at: Date.now(), sessions };
+    return sessions;
   }
 
   private withExternalProjectFlags(items: ChatHistoryItem[]): ChatHistoryItem[] {

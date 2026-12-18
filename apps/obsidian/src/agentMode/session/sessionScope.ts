@@ -1,8 +1,13 @@
-import { getCachedProjectRecordById } from "@/projects/state";
+import { getCachedProjectRecordById, getCachedProjectRecords } from "@/projects/state";
 import { GLOBAL_SCOPE, type ProjectScopeId } from "@/agentMode/session/scope";
 import { requireNodeModule } from "@/utils/desktopRuntime";
 import { readFrontmatterViaAdapter } from "@/utils/vaultAdapterUtils";
-import { resolveProjectCwd, COPILOT_PROJECT_CWD, type ProjectCwdResolution } from "./projectCwd";
+import {
+  resolveProjectCwd,
+  COPILOT_PROJECT_CWD,
+  isAbsoluteProjectCwd,
+  type ProjectCwdResolution,
+} from "./projectCwd";
 import { logWarn } from "@/logger";
 import type { App } from "obsidian";
 
@@ -52,6 +57,44 @@ async function readProjectCwdFrontmatter(
     logWarn(`[AgentMode] could not read project config ${filePath}; using the project folder`, e);
     return null;
   }
+}
+
+export function resolveProjectIdForCwd(vaultBasePath: string, cwd: string): string | undefined {
+  const path = requireNodeModule<typeof import("node:path")>("path");
+  const target = normalizeForCompare(cwd);
+  if (target === normalizeForCompare(vaultBasePath)) return undefined;
+  for (const record of getCachedProjectRecords()) {
+    const projectFolder = normalizeForCompare(
+      path.join(vaultBasePath, path.dirname(record.filePath))
+    );
+    if (target === projectFolder) return record.project.id;
+  }
+  return undefined;
+}
+
+function normalizeForCompare(value: string): string {
+  return value
+    .replace(/[/\\]+$/, "")
+    .replace(/\\/g, "/")
+    .toLowerCase();
+}
+
+export function resolveProjectIdForWorkspaceCwd(
+  vaultBasePath: string,
+  cwd: string
+): string | undefined {
+  const path = requireNodeModule<typeof import("node:path")>("path");
+  const target = normalizeForCompare(cwd);
+  if (!target || target === normalizeForCompare(vaultBasePath)) return undefined;
+
+  for (const record of getCachedProjectRecords()) {
+    const raw = (record.project.workspace ?? "").trim();
+    if (!raw) continue;
+    const absolute = isAbsoluteProjectCwd(raw) ? raw : path.join(vaultBasePath, raw);
+    const normalized = path.normalize(absolute);
+    if (normalizeForCompare(normalized) === target) return record.project.id;
+  }
+  return undefined;
 }
 
 export function pickScopeNeighbor(
