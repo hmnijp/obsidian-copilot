@@ -58,15 +58,6 @@ describe("chatAgents", () => {
       expect(result.current.needsSetup).toBe(needsSetup);
       expect(result.current.openProfile).toBe(openProfile);
     });
-
-    it(`carries no agents while the stored license token awaits verification, so the chat shows none of them yet (${ISSUE})`, async () => {
-      await setCustomAgentsAccess("unverified");
-      const { store } = fakeAgentStore(THREE_AGENTS);
-
-      const { result } = renderHook(() => useChatAgentsValue(store, null));
-
-      expect(result.current.agents).toEqual([]);
-    });
   });
 
   describe("useChatAgents()", () => {
@@ -104,16 +95,6 @@ describe("chatAgents", () => {
       });
 
       expect(result.current).toEqual([COCO, MAYA, LEO]);
-    });
-
-    it(`offers no agent to mention when the chat lists agents but the license doesn't include custom agents (https://github.com/Brevilabs/obsidian-copilot-private/issues/950)`, async () => {
-      await setCustomAgentsAccess("plus-without-custom-agents");
-
-      const { result } = renderHook(() => useMentionableAgents(), {
-        wrapper: inChat({ agents: THREE_AGENTS, self: null }),
-      });
-
-      expect(result.current).toEqual([]);
     });
   });
 });

@@ -4,7 +4,7 @@ import {
   registerStartAgentChatCommand,
   START_AGENT_CHAT_COMMAND_ID,
 } from "@/agents/startAgentChatCommand";
-import { setCustomAgentsAccess, verifyStoredToken } from "@/agents/testing/customAgentsAccess";
+import { setCustomAgentsAccess } from "@/agents/testing/customAgentsAccess";
 import { AgentPickerModal } from "@/agents/ui/AgentPickerModal";
 import { logError } from "@/logger";
 import { Notice, type Command, type Plugin } from "obsidian";
@@ -61,35 +61,6 @@ describe("startAgentChatCommand", () => {
       );
       expect(jest.mocked(AgentPickerModal).mock.calls[0][1]).toEqual([COCO]);
       expect(startChat).toHaveBeenCalledWith(COCO);
-    });
-
-    it("adds no command while custom agents are locked (https://github.com/Brevilabs/obsidian-copilot-private/issues/937)", async () => {
-      await setCustomAgentsAccess("free");
-      const { plugin, commands } = buildPlugin();
-
-      const dispose = registerStartAgentChatCommand(plugin, store, jest.fn());
-      dispose();
-
-      expect(plugin.addCommand).not.toHaveBeenCalled();
-      expect(commands.size).toBe(0);
-    });
-
-    it("removes the command when the license loses custom agents and adds it back when they return", async () => {
-      await setCustomAgentsAccess("team");
-      const { plugin, commands } = buildPlugin();
-      const dispose = registerStartAgentChatCommand(plugin, store, jest.fn());
-
-      await verifyStoredToken(false);
-      const afterLoss = commands.has(START_AGENT_CHAT_COMMAND_ID);
-      await verifyStoredToken(true);
-      const afterReturn = commands.has(START_AGENT_CHAT_COMMAND_ID);
-      dispose();
-
-      expect([afterLoss, afterReturn, commands.has(START_AGENT_CHAT_COMMAND_ID)]).toEqual([
-        false,
-        true,
-        false,
-      ]);
     });
 
     it("tells the user and logs the cause when the chat cannot start", async () => {

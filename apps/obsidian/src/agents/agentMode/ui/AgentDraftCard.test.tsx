@@ -251,17 +251,6 @@ describe("AgentDraftCard", () => {
         expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Nora");
         expect(screen.queryByText(/Drafted by/)).toBeNull();
       });
-
-      it.each(["free", "plus-without-custom-agents"] as const)(
-        `draws nothing while custom agents aren't available (%s), so the chat reads as on master (${ISSUE})`,
-        async (access) => {
-          await setCustomAgentsAccess(access);
-
-          renderSlot(draftCard());
-
-          expect(screen.queryByTestId("agent-draft-card")).toBeNull();
-        }
-      );
     });
   });
 });

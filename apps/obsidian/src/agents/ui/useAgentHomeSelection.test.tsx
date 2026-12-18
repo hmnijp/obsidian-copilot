@@ -39,7 +39,6 @@ jest.mock("@/agents/agentMode/agentChats", () => ({ agentBackend: () => ({}) }))
 jest.mock("@/logger", () => ({ logInfo: jest.fn(), logWarn: jest.fn(), logError: jest.fn() }));
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/588";
-const LOCKED_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/950";
 const PROFILE_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/940";
 const SETUP_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/962";
 const HOME_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
@@ -400,23 +399,6 @@ describe("useAgentHomeSelection", () => {
       expect(switchAgent).not.toHaveBeenCalled();
     });
 
-    it(`lists no agents, switches nothing and remembers nothing while the stored license token awaits verification (${ISSUE})`, async () => {
-      await setCustomAgentsAccess("unverified");
-      rememberLastAgent("maya");
-      const { store } = fakeAgentStore([COCO, MAYA]);
-      const { result, rerender, switchAgent } = renderSelection(store, {
-        ...NEW_CHAT,
-        agentSlug: "coco",
-      });
-
-      rerender({ current: { ...NEW_CHAT, agentSlug: "coco", isLanding: false } });
-
-      expect(result.current.agents).toEqual([]);
-      expect(result.current.selected).toBeNull();
-      expect(switchAgent).not.toHaveBeenCalled();
-      expect(getSettings().agentMode.lastTeammate).toBe("maya");
-    });
-
     it(`starts the new chat once when the same agent is picked again while its chat is still starting (${HOME_ISSUE})`, () => {
       const { store } = fakeAgentStore([COCO, MAYA]);
       const { result, switchAgent } = renderSelection(store, { ...NEW_CHAT, agentSlug: "coco" });
@@ -585,17 +567,6 @@ describe("useAgentHomeSelection", () => {
       expect(result.current.selected).toBeNull();
     });
 
-    it(`moves a new chat to Copilot once the license check locks teammates (${HOME_ISSUE})`, async () => {
-      const { store } = fakeAgentStore([COCO, MAYA]);
-      const chat = { ...NEW_CHAT, agentSlug: "maya" };
-      const { rerender, switchAgent } = renderSelection(store, chat);
-
-      await act(() => setCustomAgentsAccess("free"));
-      rerender({ current: chat });
-
-      expect(jest.mocked(switchAgent).mock.calls).toEqual([[null]]);
-    });
-
     it(`picks the default teammate for a new chat over the last chat's teammate (${DEFAULT_ISSUE})`, () => {
       saveDefault("coco");
       rememberLastAgent("maya");
@@ -759,18 +730,6 @@ describe("useAgentHomeSelection", () => {
       expect(result.current.selected).toBeNull();
       expect(getSettings().agentMode.defaultTeammate).toBe("coco");
     });
-
-    it.each([
-      ["while the stored license token awaits verification", "unverified"],
-      ["while the license locks teammates", "plus-without-custom-agents"],
-    ] as const)(`names and saves no default %s (${DEFAULT_ISSUE})`, async (_, access) => {
-      await setCustomAgentsAccess(access);
-      const { store } = fakeAgentStore([COCO, MAYA]);
-      const { result } = renderSelection(store);
-
-      expect(result.current.defaultSlug).toBeNull();
-      expect(getSettings().agentMode.defaultTeammate).toBeUndefined();
-    });
   });
 
   describe("useAgentHomeTeammates()", () => {
@@ -916,16 +875,6 @@ describe("useAgentHomeSelection", () => {
       expect(manager.replaceSessionInPlace.mock.invocationCallOrder[0]).toBeLessThan(
         mockChatInput.insertTextWithPills.mock.invocationCallOrder[0]
       );
-    });
-
-    it(`locks the New button when the license does not include teammates (${LOCKED_ISSUE})`, async () => {
-      await setCustomAgentsAccess("plus-without-custom-agents");
-      const { store } = fakeAgentStore([COCO]);
-
-      const { result } = renderTeammates(teammatesManager(null), store);
-
-      expect(result.current.gate).toBe("locked");
-      expect(result.current.newAgent).toMatchObject({ locked: true });
     });
 
     it("opens no new-teammate dialog when there is no teammate store", () => {

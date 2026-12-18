@@ -131,12 +131,6 @@ describe("saveMemoryTool", () => {
           ).toBe(listed ? SAVE_MEMORY_TOOL_NAME : null);
         }
       );
-
-      it("leaves the tool out while custom agents aren't available", async () => {
-        await setCustomAgentsAccess("free");
-
-        expect(buildTool().listedAs?.(CHAT_LISTINGS["Coco's own chat"])).toBeNull();
-      });
     });
 
     describe("promptHint", () => {
@@ -355,18 +349,6 @@ describe("saveMemoryTool", () => {
         );
 
         expect(vault.readText(COCO.memoryPath)).toContain(`${WATER}\n${today} · Asked\n`);
-      });
-
-      it("answers that Teammates isn't available while custom agents are locked", async () => {
-        await setCustomAgentsAccess("free");
-
-        await expect(
-          buildTool({ vault: vault.app.vault }).call({ rule: WATER, why: "Asked" }, fakeChat())
-        ).resolves.toEqual({
-          text: "Copilot Teammates isn't available right now. Tell the user.",
-          isError: false,
-        });
-        expect(vault.listPaths()).toEqual([]);
       });
 
       it(`keeps both rules when a model saves two at once into a memory that doesn't exist yet (${ISSUE})`, async () => {

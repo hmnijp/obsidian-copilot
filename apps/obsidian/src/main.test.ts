@@ -711,6 +711,7 @@ describe("main", () => {
           addSettingTab: jest.fn(),
           addRibbonIcon: jest.fn(),
           addCommand: jest.fn(),
+          removeCommand: jest.fn(),
         };
         Object.assign(plugin, registrations, {
           app: {
@@ -938,7 +939,7 @@ describe("main", () => {
         expect(custom.dispose).toHaveBeenCalledTimes(1);
       });
 
-      it("gives Agent Chat a running custom agent store on desktop, so a vault's agents show locked, and adds no agent command, while custom agents are locked (https://github.com/Brevilabs/obsidian-copilot-private/issues/950)", async () => {
+      it("fork: gives Agent Chat a running custom agent store on desktop and adds the agent command without a license (https://github.com/Brevilabs/obsidian-copilot-private/issues/950)", async () => {
         (isDesktopRuntime as jest.Mock).mockReturnValue(true);
         (startActiveWebTabTracking as jest.Mock).mockReturnValue({
           activeLeafRef: {},
@@ -954,7 +955,7 @@ describe("main", () => {
         await expect(store?.loadForSession("coco")).resolves.toBeNull();
         expect(
           registrations.addCommand.mock.calls.map(([command]) => (command as { id: string }).id)
-        ).not.toContain(START_AGENT_CHAT_COMMAND_ID);
+        ).toContain(START_AGENT_CHAT_COMMAND_ID);
       });
 
       it("hands the Agent Chat view the custom agent store and the asked agents' chats, since the plugin holds neither (https://github.com/Brevilabs/obsidian-copilot-private/issues/984)", async () => {

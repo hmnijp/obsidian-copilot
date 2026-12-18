@@ -15,7 +15,6 @@ import {
 import { RELAY_PRINCIPLE } from "@/agents/agentReply";
 import { CustomAgentStore, type CustomAgent } from "@/agents/CustomAgentStore";
 import { serializeInstructionsFile } from "@/agents/customAgentFiles";
-import * as customAgentsGate from "@/agents/customAgentsGate";
 import { setCustomAgentsAccess } from "@/agents/testing/customAgentsAccess";
 import { createFakeAgentVault, type FakeAgentVault } from "@/agents/testing/fakeAgentVault";
 import { setSettings } from "@/settings/model";
@@ -26,7 +25,6 @@ jest.mock("@/logger", () => ({ logInfo: jest.fn(), logWarn: jest.fn(), logError:
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/944";
 const MODEL_CHANGE = "https://github.com/logancyang/obsidian-copilot/issues/4947";
-const LOCKED_AGENTS_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/950";
 const CONTROL = "https://github.com/Brevilabs/obsidian-copilot-private/issues/945";
 const RUNNING = "https://github.com/Brevilabs/obsidian-copilot-private/issues/948";
 const PERMISSION = "https://github.com/Brevilabs/obsidian-copilot-private/issues/946";
@@ -1245,14 +1243,6 @@ describe("hiddenAgentChats", () => {
         });
       });
 
-      it(`turns down asking while custom agents are locked (${ISSUE}, ${LOCKED_AGENTS_ISSUE})`, async () => {
-        const coco = await openChat({ agentSlug: "coco" });
-        await setCustomAgentsAccess("free");
-        expect(customAgentsGate.getCustomAgentsGate()).toBe("locked");
-
-        expect(chats.ask(coco, "Maya", "Review.")).toEqual({ kind: "unavailable" });
-      });
-
       it(`stops each asked agent's chat when the chat that asked closes for good (${ISSUE})`, async () => {
         const coco = await openChat({ agentSlug: "coco" });
         const maya = await askedAndPrompted(coco);
@@ -1261,19 +1251,6 @@ describe("hiddenAgentChats", () => {
 
         await untilStatus(maya, (status) => status === "closed");
         expect(fake.closeSession).toHaveBeenCalledWith({ sessionId: sessionIdOf(maya) });
-      });
-
-      it(`lets an asked agent finish and relays its reply when custom agents lock while it works, since the license is checked only when an @ is sent (${LOCKED_AGENTS_ISSUE})`, async () => {
-        const { coco, maya } = await askFromMessage();
-
-        await setCustomAgentsAccess("free");
-        expect(customAgentsGate.getCustomAgentsGate()).toBe("locked");
-        answer(maya, "Too many features.");
-        fake.endTurn(sessionIdOf(coco));
-        await fake.untilPrompt(sessionIdOf(coco), 2);
-
-        expect(mentionsOn(coco)?.[0]).toEqual(expect.objectContaining({ status: "finished" }));
-        expect(fake.promptsTo(sessionIdOf(coco))[1]).toContain("Too many features.");
       });
 
       it(`saves the run as working with its hidden chat, then finished (${ISSUE})`, async () => {

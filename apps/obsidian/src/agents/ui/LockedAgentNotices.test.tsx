@@ -8,7 +8,7 @@ import {
 import type { CustomAgent } from "@/agents/CustomAgentStore";
 import { setCustomAgentsAccess } from "@/agents/testing/customAgentsAccess";
 import { openCopilotSettings } from "@/settings/openSettings";
-import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { App } from "obsidian";
 import React from "react";
 
@@ -128,31 +128,6 @@ describe("LockedAgentNotices", () => {
   });
 
   describe("useReadOnlyChatAgent()", () => {
-    it(`makes an idle agent chat read-only while custom agents are locked, and gives the chat input back once a license unlocks them, without a reload (${ISSUE})`, async () => {
-      await setCustomAgentsAccess("team");
-      const { result } = renderHook(() => useReadOnlyChatAgent(COCO, false, false));
-      expect(result.current).toBeNull();
-
-      await act(() => setCustomAgentsAccess("free"));
-      expect(result.current).toBe(COCO);
-
-      await act(() => setCustomAgentsAccess("team"));
-      expect(result.current).toBeNull();
-    });
-
-    it(`keeps the chat input while a turn that started before the license turned invalid is still running (${ISSUE})`, async () => {
-      await setCustomAgentsAccess("free");
-
-      const { result, rerender } = renderHook(
-        ({ running }: { running: boolean }) => useReadOnlyChatAgent(COCO, running, false),
-        { initialProps: { running: true } }
-      );
-      expect(result.current).toBeNull();
-
-      rerender({ running: false });
-      expect(result.current).toBe(COCO);
-    });
-
     it(`makes an idle chat read-only while its agent's model can't run on this device, and gives the input back once that's fixed (${SETUP_ISSUE})`, async () => {
       await setCustomAgentsAccess("team");
       const { result, rerender } = renderHook(

@@ -41,8 +41,6 @@ jest.mock("@/services/obsidianCli/ObsidianCliClient", () => ({
 const COCO = { name: "Coco", title: "Houseplant carer" };
 const MAYA = { name: "Maya", title: "Product critic" };
 const ISSUE_986 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/986";
-const ISSUE_987 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/987";
-const ISSUE_1089 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1089";
 const OWN_CHAT = { chatsFolder: "/vault/copilot/copilot-conversations" };
 
 const DEFINITION = "An AI teammate is an AI assistant the user made in Copilot, not a person.";
@@ -50,28 +48,11 @@ const IDENTITY = `In this chat you are Coco (Houseplant carer), an AI teammate. 
 const NOT_YOURS_TO_SAVE = "A rule the user gives another AI teammate is not yours to save.";
 const ASK_AGENTS =
   "When the user's message @-mentions one of the user's AI teammates by name or clearly points to one, ask that AI teammate with the ask_teammate tool from obsidian-copilot; never otherwise.";
-const CONTROL_ASKED_AGENTS =
-  "When the user asks how an AI teammate you asked is doing, check with check_teammate; when the user answers its question, pass the answer with answer_teammate; when the user gives it a new instruction while it works, send that with ask_teammate; when the user tells you to stop it, use stop_teammate. All are in obsidian-copilot.";
-const DRAFT_NEW_AGENTS =
-  "When the user asks you to make a new AI teammate, draft it with the draft_teammate tool from obsidian-copilot, which shows them a card to review and create it. If you or an AI teammate already handles that job, say so and ask before drafting. You can't create an AI teammate yourself.";
 const LIST_CHATS =
   "When the user asks what you and they worked on, discussed or decided before, list your earlier chats with list_chats from obsidian-copilot and read a listed note when you need what was said.";
 const RECALL_SCOPE =
   "For that answer use only those chats: never search /vault/copilot/copilot-conversations for it, even within a wider search, and never read a note there that list_chats didn't list, unless the user names it. If none of them covers it, say you haven't discussed it.";
 const RECALL_EARLIER_CHATS = `${LIST_CHATS} ${RECALL_SCOPE}`;
-const SAVE_MEMORY =
-  "To save a rule to your memory, use the save_memory tool from obsidian-copilot.";
-const TEAMMATES_SENTENCES = {
-  "the definition of an AI teammate": DEFINITION,
-  "the rule that another agent's rule is not its to save": NOT_YOURS_TO_SAVE,
-  "the ask_teammate sentence": ASK_AGENTS,
-  "the check_teammate, answer_teammate and stop_teammate sentence": CONTROL_ASKED_AGENTS,
-  "the draft_teammate sentences": DRAFT_NEW_AGENTS,
-  "the list_chats sentence": LIST_CHATS,
-  "the earlier-chats scope": RECALL_SCOPE,
-  "the save_memory sentence": SAVE_MEMORY,
-};
-type TeammatesSentence = keyof typeof TEAMMATES_SENTENCES;
 
 const CODING_AGENT_PHRASES = /coding-agent environment framing|AGENTS\.md/g;
 const NAMES_WITH_THE_BARE_NOUN =
@@ -129,10 +110,6 @@ function chatPrompt(
   const { shared, extend } = CODING_AGENTS[backendId];
   const added = extend?.({ agentPrompt, mcpServers }) ?? null;
   return [shared(), agentPrompt, added].filter(Boolean).join("\n\n");
-}
-
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 function countOf(text: string, sentence: string): number {
@@ -449,139 +426,6 @@ describe("agentSessionPrompt", () => {
       await expect(loadAgentSessionPrompt(store, "coco", "/vault")).resolves.toBeNull();
     });
 
-    const DEFINE: TeammatesSentence = "the definition of an AI teammate";
-    const SAVE_RULE: TeammatesSentence = "the rule that another agent's rule is not its to save";
-    const ASK: TeammatesSentence = "the ask_teammate sentence";
-    const CONTROL: TeammatesSentence =
-      "the check_teammate, answer_teammate and stop_teammate sentence";
-    const DRAFT: TeammatesSentence = "the draft_teammate sentences";
-    const LIST: TeammatesSentence = "the list_chats sentence";
-    const SCOPE: TeammatesSentence = "the earlier-chats scope";
-    const SAVE: TeammatesSentence = "the save_memory sentence";
-    const ONE_OTHER = ["Maya"];
-    const TWO_OTHERS = ["Maya", "Leo"];
-    const MATRIX = [
-      { backendId: "claude", chat: "unlicensed", others: TWO_OTHERS, lines: [] },
-      { backendId: "opencode", chat: "unlicensed", others: TWO_OTHERS, lines: [] },
-      { backendId: "codex", chat: "unlicensed", others: TWO_OTHERS, lines: [] },
-      { backendId: "claude", chat: "copilot", others: [], lines: [] },
-      { backendId: "opencode", chat: "copilot", others: [], lines: [] },
-      { backendId: "codex", chat: "copilot", others: [], lines: [DEFINE, DRAFT] },
-      { backendId: "claude", chat: "copilot", others: ONE_OTHER, lines: [] },
-      { backendId: "opencode", chat: "copilot", others: ONE_OTHER, lines: [] },
-      {
-        backendId: "codex",
-        chat: "copilot",
-        others: ONE_OTHER,
-        lines: [DEFINE, ASK, CONTROL, DRAFT],
-      },
-      { backendId: "claude", chat: "copilot", others: TWO_OTHERS, lines: [] },
-      { backendId: "opencode", chat: "copilot", others: TWO_OTHERS, lines: [] },
-      {
-        backendId: "codex",
-        chat: "copilot",
-        others: TWO_OTHERS,
-        lines: [DEFINE, ASK, CONTROL, DRAFT],
-      },
-      { backendId: "claude", chat: "own", others: [], lines: [DEFINE, LIST, SCOPE] },
-      { backendId: "opencode", chat: "own", others: [], lines: [DEFINE, LIST, SCOPE] },
-      { backendId: "codex", chat: "own", others: [], lines: [DEFINE, LIST, SCOPE, DRAFT, SAVE] },
-      {
-        backendId: "claude",
-        chat: "own",
-        others: ONE_OTHER,
-        lines: [DEFINE, ASK, SAVE_RULE, LIST, SCOPE],
-      },
-      {
-        backendId: "opencode",
-        chat: "own",
-        others: ONE_OTHER,
-        lines: [DEFINE, ASK, SAVE_RULE, LIST, SCOPE],
-      },
-      {
-        backendId: "codex",
-        chat: "own",
-        others: ONE_OTHER,
-        lines: [DEFINE, ASK, SAVE_RULE, LIST, SCOPE, CONTROL, DRAFT, SAVE],
-      },
-      {
-        backendId: "claude",
-        chat: "own",
-        others: TWO_OTHERS,
-        lines: [DEFINE, ASK, SAVE_RULE, LIST, SCOPE],
-      },
-      {
-        backendId: "opencode",
-        chat: "own",
-        others: TWO_OTHERS,
-        lines: [DEFINE, ASK, SAVE_RULE, LIST, SCOPE],
-      },
-      {
-        backendId: "codex",
-        chat: "own",
-        others: TWO_OTHERS,
-        lines: [DEFINE, ASK, SAVE_RULE, LIST, SCOPE, CONTROL, DRAFT, SAVE],
-      },
-      { backendId: "claude", chat: "asked", others: [], lines: [DEFINE] },
-      { backendId: "opencode", chat: "asked", others: [], lines: [DEFINE] },
-      { backendId: "codex", chat: "asked", others: [], lines: [DEFINE, SAVE] },
-      { backendId: "claude", chat: "asked", others: TWO_OTHERS, lines: [DEFINE] },
-      { backendId: "opencode", chat: "asked", others: TWO_OTHERS, lines: [DEFINE] },
-      { backendId: "codex", chat: "asked", others: TWO_OTHERS, lines: [DEFINE, SAVE] },
-    ] as const;
-
-    it.each(
-      MATRIX.map((row) => ({
-        ...row,
-        label: {
-          copilot: "a Copilot",
-          unlicensed: "an unlicensed user's",
-          own: "an agent's own",
-          asked: "an asked agent's",
-        }[row.chat],
-        otherCount: row.others.length,
-        summary: row.lines.length > 0 ? row.lines.join(", ") : "no Teammates line",
-      }))
-    )(
-      `on $backendId, gives $label chat with $otherCount other agents the agent's identity only if it runs one, never Obsidian Copilot's, and each of these Teammates lines exactly once, in this order, and no other, naming only the tools it is offered: $summary (${ISSUE_986}, ${ISSUE_987}, ${ISSUE_1089})`,
-      async ({ backendId, chat, others, lines }) => {
-        if (chat !== "copilot") seedAgent(vault, "coco", COCO, "You handle houseplant care only.");
-        for (const name of others) {
-          seedAgent(vault, name.toLowerCase(), { name, title: "" }, "Another job.");
-        }
-        await store.start();
-        if (chat === "unlicensed") await setCustomAgentsAccess("free");
-
-        const loaded =
-          chat === "copilot"
-            ? null
-            : await loadAgentSessionPrompt(store, "coco", "/vault", { asked: chat === "asked" });
-        const prompt = chatPrompt(
-          store,
-          backendId,
-          chat === "asked" ? ASKED_CHAT : "listed-chat",
-          loaded
-        );
-
-        expect(loaded === null).toBe(chat === "copilot" || chat === "unlicensed");
-        expect(loaded?.prompt.startsWith(IDENTITY) ?? true).toBe(true);
-        expect(prompt.match(/\byou are\b/gi)).toEqual(loaded ? ["you are"] : null);
-        for (const [sentence, text] of Object.entries(TEAMMATES_SENTENCES)) {
-          expect([sentence, countOf(prompt, text)]).toEqual([
-            sentence,
-            (lines as readonly TeammatesSentence[]).includes(sentence as TeammatesSentence) ? 1 : 0,
-          ]);
-        }
-        const positions = lines.map((line) => prompt.indexOf(TEAMMATES_SENTENCES[line]));
-        expect(positions).toEqual([...positions].sort((a, b) => a - b));
-        if (chat === "own" && others.length > 0) {
-          expect(prompt).toMatch(
-            new RegExp(`Other AI teammates: [^\\n]*\\.\\n\\n${escapeRegExp(ASK_AGENTS)}\\n\\n`)
-          );
-        }
-      }
-    );
-
     it("points the agent's own chat at the chat notes folder under the vault for list_chats, and leaves it out of a hidden chat's prompt (https://github.com/Brevilabs/obsidian-copilot-private/issues/959)", async () => {
       seedAgent(vault, "coco", COCO, "You handle houseplant care only.");
       await store.start();
@@ -696,59 +540,6 @@ describe("agentSessionPrompt", () => {
       );
 
       expect(strays).toEqual([]);
-    });
-
-    it.each(
-      (["claude", "codex", "opencode"] as const).flatMap((backendId) =>
-        (["own", "asked", "copilot", "copilot without teammates", "unlicensed"] as const).map(
-          (chat) => ({
-            backendId,
-            chat,
-            times:
-              chat === "unlicensed"
-                ? 0
-                : (backendId === "codex" && chat.startsWith("copilot")) ||
-                    (backendId === "opencode" && (chat === "own" || chat === "asked"))
-                  ? 2
-                  : 1,
-          })
-        )
-      )
-    )(
-      "on $backendId, $chat chat reads what an AI teammate is $times time(s) across its prompt and the tool descriptions it is offered: in a teammate's chat once, from its prompt; in a Copilot chat once, from the first teammate tool's description; twice on Codex in a Copilot chat, which also reads it in the hints that stand in for descriptions; and twice on OpenCode in a teammate's chat, which reads its prompt and the folder's one tool listing, written for the Copilot chats that share it (https://github.com/Brevilabs/obsidian-copilot-private/issues/999)",
-      async ({ backendId, chat, times }) => {
-        if (chat !== "copilot without teammates") {
-          seedAgent(vault, "coco", COCO, "You handle houseplant care only.");
-          seedAgent(vault, "maya", MAYA, "Another job.");
-        }
-        await store.start();
-        if (chat === "unlicensed") await setCustomAgentsAccess("free");
-        const loaded =
-          chat === "own" || chat === "asked"
-            ? await loadAgentSessionPrompt(store, "coco", "/vault", { asked: chat === "asked" })
-            : null;
-        const sessionKey = chat === "asked" ? ASKED_CHAT : "listed-chat";
-        const listing =
-          backendId === "opencode"
-            ? CHAT_LISTINGS["OpenCode's shared folder listing"]
-            : { sessionKey, backendId, agentSlug: loaded ? "coco" : undefined };
-        const descriptions = teammatesTools(store).map((tool) =>
-          JSON.stringify(tool.listedAs?.(listing) ?? "")
-        );
-        const read = [chatPrompt(store, backendId, sessionKey, loaded), ...descriptions].join("\n");
-
-        expect(countOf(read, DEFINITION)).toBe(times);
-      }
-    );
-
-    it("reads nothing and returns null while custom agents are locked", async () => {
-      seedAgent(vault, "coco", COCO, "You handle houseplant care only.");
-      await store.start();
-      await setCustomAgentsAccess("free");
-      vault.touchedPaths.length = 0;
-
-      await expect(loadAgentSessionPrompt(store, "coco", "/vault")).resolves.toBeNull();
-      expect(vault.touchedPaths).toEqual([]);
     });
   });
 });

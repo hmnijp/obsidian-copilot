@@ -1,6 +1,5 @@
 import { promptHintsFor } from "@/agentMode/session/copilotMcpServer";
 import { fakeChat, fakeChatView } from "@/agentMode/session/testing/fakeChat";
-import type { ChatStateHost } from "@/agentMode/session/chatExtension";
 import { AGENT_DRAFT_CARD } from "@/agents/agentMode/agentDraftCard";
 import { createDraftAgentTool, DRAFT_AGENT_TOOL_NAME } from "@/agents/agentMode/draftAgentTool";
 import {
@@ -154,17 +153,6 @@ describe("draftAgentTool", () => {
 
         expect(tool.listedAs?.({ sessionKey: "hidden-1", backendId: "codex" })).toBeNull();
       });
-
-      it.each(["free", "plus-without-custom-agents"] as const)(
-        `leaves the tool out while custom agents aren't available (%s) (${ISSUE})`,
-        async (access) => {
-          await setCustomAgentsAccess(access);
-
-          expect(
-            buildTool().listedAs?.({ sessionKey: "coco-chat", backendId: "claude" })
-          ).toBeNull();
-        }
-      );
     });
 
     describe("call()", () => {
@@ -239,19 +227,6 @@ describe("draftAgentTool", () => {
         };
         expect(unknown).toEqual(refused);
         expect(hidden).toEqual(refused);
-        expect(chat.readChatState(AGENT_DRAFT_CARD)).toBeNull();
-      });
-
-      it(`refuses while custom agents aren't available and shows nothing (${ISSUE})`, async () => {
-        await setCustomAgentsAccess("free");
-        const chat: ChatStateHost = cocoChat();
-
-        const result = await buildTool().call(NORA, chat);
-
-        expect(result).toEqual({
-          text: "Copilot Teammates isn't available right now. Tell the user.",
-          isError: false,
-        });
         expect(chat.readChatState(AGENT_DRAFT_CARD)).toBeNull();
       });
     });

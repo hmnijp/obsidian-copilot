@@ -42,16 +42,6 @@ describe("useCustomAgents", () => {
       expect(result.current).toEqual([renamed]);
     });
 
-    it(`lists no agents while the stored license token awaits verification, so nothing flashes at startup (${ISSUE})`, async () => {
-      await setCustomAgentsAccess("unverified");
-      const { store } = fakeAgentStore([COCO, MAYA]);
-
-      const { result } = renderHook(() => useCustomAgents(store));
-
-      expect(result.current).toEqual([]);
-      expect(Object.isFrozen(result.current)).toBe(true);
-    });
-
     it.each(["free", "keyless", "plus-without-custom-agents"] as const)(
       `lists the store's agents while custom agents are locked for a %s device, so they show locked instead of vanishing (${LOCKED_ISSUE})`,
       async (access) => {

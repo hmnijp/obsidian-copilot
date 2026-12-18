@@ -541,7 +541,7 @@ describe("descriptor", () => {
       it("maps Default and Auto to Copilot's own OpenCode agents in a Copilot chat", () => {
         expect(
           OpencodeBackendDescriptor.getModeMapping?.(null, modeOption("copilot-build"))?.canonical
-        ).toEqual({ default: "copilot-build", auto: "build" });
+        ).toEqual({ default: "copilot-build", auto: "build", plan: "plan" });
       });
 
       it.each(["copilot-teammate-coco/default", "copilot-teammate-coco/auto"])(

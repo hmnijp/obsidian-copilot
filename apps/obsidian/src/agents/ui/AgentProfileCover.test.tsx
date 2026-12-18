@@ -110,14 +110,5 @@ describe("AgentProfileCover", () => {
 
       expect(result.current.agent).toBe(COCO);
     });
-
-    it(`opens no profile while the stored license token awaits verification (${ISSUE})`, async () => {
-      await setCustomAgentsAccess("unverified");
-      const { result } = renderHook(() => useRoute("chat-1"));
-
-      act(() => result.current.open("coco"));
-
-      expect(result.current.agent).toBeNull();
-    });
   });
 });

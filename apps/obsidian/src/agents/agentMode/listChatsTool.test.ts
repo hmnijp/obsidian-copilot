@@ -123,15 +123,6 @@ describe("listChatsTool", () => {
         expect(description.slice(0, 120)).toContain("when the user asks about earlier chats");
       });
 
-      it.each(["free", "plus-without-custom-agents"] as const)(
-        `leaves the tool out while custom agents aren't available (%s) (${ISSUE})`,
-        async (access) => {
-          await setCustomAgentsAccess(access);
-
-          expect(buildTool().listedAs?.(CHAT_LISTINGS["Coco's own chat"])).toBeNull();
-        }
-      );
-
       it.each(
         listingCases({
           "a Copilot chat": [],
@@ -368,17 +359,6 @@ describe("listChatsTool", () => {
           isError: false,
         };
         expect([fromCopilot, fromAsked, unattributed]).toEqual([refused, refused, refused]);
-      });
-
-      it(`refuses while custom agents aren't available and lists nothing (${ISSUE})`, async () => {
-        await setCustomAgentsAccess("free");
-
-        const result = await buildTool({ caller: "juno" }).call({}, fakeChat());
-
-        expect(result).toEqual({
-          text: "Copilot Teammates isn't available right now. Tell the user.",
-          isError: false,
-        });
       });
     });
   });

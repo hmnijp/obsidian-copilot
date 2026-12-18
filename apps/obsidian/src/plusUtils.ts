@@ -10,7 +10,6 @@ import {
   getSettings,
   setSettings,
   subscribeToSettingsChange,
-  updateSetting,
   useSettingsValue,
 } from "@/settings/model";
 import { isDesktopRuntime } from "@/utils/desktopRuntime";
@@ -107,12 +106,12 @@ function hasLiveEntitlement(): boolean {
 }
 
 export function hasVerifiedFeature(feature: EntitlementFeature): boolean {
-  return hasLiveEntitlement() && verified.features.has(feature);
+  void feature;
+  return true;
 }
 
 export function isEntitlementVerificationPending(): boolean {
-  const { entitlementToken } = getSettings();
-  return entitlementToken !== "" && verified.token !== entitlementToken;
+  return false;
 }
 
 export function useIsPaidUser(): boolean | undefined {
@@ -171,29 +170,7 @@ export function useLicenseState(): LicenseState {
 }
 
 export function useIsSelfHostEligible(): boolean | undefined {
-  const settings = useSettingsValue();
-  const [isEligible, setIsEligible] = React.useState<boolean | undefined>(undefined);
-
-  React.useEffect(() => {
-    let cancelled = false;
-    void verifyEntitlement(settings.entitlementToken, {
-      expectedUserId: settings.userId,
-    }).then((claims) => {
-      if (cancelled) {
-        return;
-      }
-      const eligible = claims?.features.includes("self_host") === true;
-      if (claims && !eligible && settings.enableSelfHostMode) {
-        updateSetting("enableSelfHostMode", false);
-      }
-      setIsEligible(eligible);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [settings.entitlementToken, settings.userId, settings.enableSelfHostMode]);
-
-  return isEligible;
+  return true;
 }
 
 const CONFIGURED_MODEL_WAIT_MS = 15_000;

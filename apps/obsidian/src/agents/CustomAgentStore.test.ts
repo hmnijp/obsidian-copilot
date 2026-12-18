@@ -4,7 +4,7 @@ import {
   runCustomAgentStoreWhileEnabled,
 } from "@/agents/CustomAgentStore";
 import { NEUTRAL_FACE_SRC, serializeInstructionsFile } from "@/agents/customAgentFiles";
-import { setCustomAgentsAccess, verifyStoredToken } from "@/agents/testing/customAgentsAccess";
+import { setCustomAgentsAccess } from "@/agents/testing/customAgentsAccess";
 import { createFakeAgentVault, type FakeAgentVault } from "@/agents/testing/fakeAgentVault";
 import { installFakeFaceCanvas } from "@/agents/testing/fakeFaceCanvas";
 import { setSettings } from "@/settings/model";
@@ -387,19 +387,6 @@ describe("CustomAgentStore", () => {
         expect(vault.listPaths()).toEqual([]);
       });
 
-      it(`refuses while custom agents are locked and writes nothing, so a locked vault's agents stay as they are (${LOCKED_ISSUE})`, async () => {
-        seedAgent(vault, "coco", "Coco");
-        await setCustomAgentsAccess("keyless");
-        await store.start();
-        const before = vault.listPaths();
-
-        await expect(
-          store.createAgent({ name: "Kai", title: "", model: null, instruction: "x" })
-        ).rejects.toThrow("Copilot Teammates is locked.");
-
-        expect(vault.listPaths()).toEqual(before);
-      });
-
       it("writes no face file when created without a face, so the agent shows the placeholder", async () => {
         await store.start();
 
@@ -518,19 +505,6 @@ describe("CustomAgentStore", () => {
           "No agent at coco."
         );
       });
-
-      it(`refuses while custom agents are locked and leaves instructions.md as written (${LOCKED_ISSUE})`, async () => {
-        seedAgent(vault, "coco", "Coco");
-        const written = vault.readText("copilot/teammates/coco/instructions.md");
-        await setCustomAgentsAccess("free");
-        await store.start();
-
-        await expect(store.updateAgent("coco", { name: "Bean" })).rejects.toThrow(
-          "Copilot Teammates is locked."
-        );
-
-        expect(vault.readText("copilot/teammates/coco/instructions.md")).toBe(written);
-      });
     });
 
     describe("saveFace()", () => {
@@ -578,20 +552,6 @@ describe("CustomAgentStore", () => {
         release();
 
         await expect(saved).rejects.toThrow("Copilot Teammates is not available.");
-        expect([...new Uint8Array(vault.readBytes("copilot/teammates/coco/face.webp")!)]).toEqual([
-          1, 2, 3,
-        ]);
-      });
-
-      it(`refuses while custom agents are locked and keeps the old face (${LOCKED_ISSUE})`, async () => {
-        seedAgent(vault, "coco", "Coco");
-        await setCustomAgentsAccess("free");
-        await store.start();
-
-        await expect(
-          store.saveFace("coco", { kind: "preset", bytes: bytes(82, 73, 70, 70) })
-        ).rejects.toThrow("Copilot Teammates is locked.");
-
         expect([...new Uint8Array(vault.readBytes("copilot/teammates/coco/face.webp")!)]).toEqual([
           1, 2, 3,
         ]);
@@ -697,26 +657,6 @@ describe("CustomAgentStore", () => {
   });
 
   describe("runCustomAgentStoreWhileEnabled()", () => {
-    it("starts the store when the gate turns full or locked, and lists nothing while a changed license token awaits verification", async () => {
-      seedAgent(vault, "coco", "Coco");
-      await setCustomAgentsAccess("unverified");
-      const dispose = runCustomAgentStoreWhileEnabled(store);
-
-      const listed = nextChange(store);
-      await verifyStoredToken(true);
-      await listed;
-      expect(store.getAgents().map((agent) => agent.slug)).toEqual(["coco"]);
-
-      setSettings({ entitlementToken: "changed-token" });
-      expect(store.getAgents()).toEqual([]);
-
-      const relisted = nextChange(store);
-      await verifyStoredToken(false);
-      await relisted;
-      expect(store.getAgents().map((agent) => agent.slug)).toEqual(["coco"]);
-      dispose();
-    });
-
     it.each(["free", "keyless"] as const)(
       `lists the agents while the gate is locked for a %s device, so locked agents stay visible (${LOCKED_ISSUE})`,
       async (access) => {
@@ -731,18 +671,6 @@ describe("CustomAgentStore", () => {
         dispose();
       }
     );
-
-    it("reads nothing while the stored license token awaits verification at startup", async () => {
-      seedAgent(vault, "coco", "Coco");
-      const seeded = vault.touchedPaths.length;
-      await setCustomAgentsAccess("unverified");
-
-      const dispose = runCustomAgentStoreWhileEnabled(store);
-      dispose();
-
-      expect(vault.touchedPaths.slice(seeded)).toEqual([]);
-      expect(store.getAgents()).toEqual([]);
-    });
 
     it("stops the store when disposed with the plugin", async () => {
       seedAgent(vault, "coco", "Coco");

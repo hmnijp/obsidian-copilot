@@ -32,7 +32,6 @@ import { ASK_AGENT_TOOL_NAME } from "@/agents/agentMentionPrompt";
 import { RELAY_PRINCIPLE } from "@/agents/agentReply";
 import type { CustomAgent } from "@/agents/CustomAgentStore";
 import { setCustomAgentsAccess } from "@/agents/testing/customAgentsAccess";
-import { setSettings } from "@/settings/model";
 
 jest.mock("@/entitlement");
 
@@ -164,12 +163,6 @@ describe("askAgentTool", () => {
       const { tool } = buildTool({ unlisted: ["hidden-1"] });
 
       expect(tool.listedAs?.({ sessionKey: "hidden-1", backendId: "claude" })).toBeNull();
-    });
-
-    it(`leaves the tool out while custom agents are not available (${ISSUE})`, async () => {
-      await setCustomAgentsAccess("free");
-
-      expect(buildTool().tool.listedAs?.({ sessionKey: "chat-1", backendId: "claude" })).toBeNull();
     });
 
     it(`asks the named agent for the calling chat and tells the agent to answer in one line and end its turn (${ISSUE})`, async () => {
@@ -379,14 +372,6 @@ describe("askAgentTool", () => {
       }
     );
 
-    it(`leaves the question tool out while custom agents are not available (${CONTROL})`, async () => {
-      await setCustomAgentsAccess("free");
-
-      expect(
-        buildAskUser("asked").tool.listedAs?.({ sessionKey: "hidden-1", backendId: "claude" })
-      ).toBeNull();
-    });
-
     it(`passes the question on for the calling chat and tells the asked agent to end its turn and wait for the answer (${CONTROL})`, async () => {
       const { tool, askUser } = buildAskUser("asked");
 
@@ -574,23 +559,6 @@ describe("askAgentTool", () => {
         },
       };
     }
-
-    it(`asks agents to list the tools again each time custom agents turn available or unavailable, and not on other settings changes, so a license entered while OpenCode runs offers the asking tools (${ISSUE})`, async () => {
-      await setCustomAgentsAccess("free");
-      const relist = jest.fn();
-      const stop = relistOnAgentsChange(fakeStore([]), relist);
-
-      setSettings({ userId: "user-2" });
-      expect(relist).not.toHaveBeenCalled();
-      await setCustomAgentsAccess("team");
-      expect(relist).toHaveBeenCalledTimes(1);
-      await setCustomAgentsAccess("free");
-      expect(relist).toHaveBeenCalledTimes(2);
-
-      stop();
-      await setCustomAgentsAccess("team");
-      expect(relist).toHaveBeenCalledTimes(2);
-    });
 
     it(`asks agents to list the tools again when an agent is created or deleted, as the first is created or the last deleted, and not when an agent's details change, so chats already open gain or lose the asking tools (${SCOPE_ISSUE})`, () => {
       const store = fakeStore([]);

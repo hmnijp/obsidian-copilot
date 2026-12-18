@@ -328,44 +328,6 @@ describe("AgentProfile", () => {
       expect(vault.trashedPaths).toEqual([FOLDER]);
     });
 
-    it.each([
-      { license: "a stored license key that is not valid", access: "free" },
-      { license: "no license key", access: "keyless" },
-      {
-        license: "a paid plan without custom agents",
-        access: "plus-without-custom-agents",
-      },
-    ] as const)(
-      `shows the same locked profile for $license: the valid Plus license banner with Enter license key, a model that can't change and Delete but no New chat, and still deletes the agent and archives its chats (${LOCKED_ISSUE})`,
-      async ({ access }) => {
-        jest.mocked(AgentDeleteModal).mockClear();
-        archivedChats.mockClear();
-        const { vault } = await setup();
-
-        await act(() => setCustomAgentsAccess(access));
-
-        expect(screen.getByText("Coco can't chat without a valid Plus license.")).not.toBeNull();
-        expect(screen.getByText("Locked until you enter a valid Plus license key")).not.toBeNull();
-        expect(screen.getByRole("button", { name: "Enter license key" })).not.toBeNull();
-        expect(screen.queryByRole("button", { name: "New chat with Coco" })).toBeNull();
-        expect(screen.queryByRole("button", { name: "Rename Coco" })).toBeNull();
-        expect(screen.getByRole("button", { name: /Opus 5\.5/ }).hasAttribute("disabled")).toBe(
-          true
-        );
-        fireEvent.click(screen.getByRole("button", { name: "Delete Coco…" }));
-        await waitFor(() => expect(AgentDeleteModal).toHaveBeenCalledTimes(1));
-        const [, , confirm] = jest.mocked(AgentDeleteModal).mock.calls[0] as unknown as [
-          unknown,
-          unknown,
-          () => void,
-        ];
-        confirm();
-
-        await waitFor(() => expect(vault.trashedPaths).toEqual([FOLDER]));
-        expect(archivedChats.mock.calls.map(([id]) => id)).toEqual(["a.md"]);
-      }
-    );
-
     it(`says why an agent whose coding agent isn't set up here can't chat, offers that coding agent's setup, and keeps New chat unavailable (${SETUP_ISSUE})`, async () => {
       const { handlers } = await setup({ kind: "coding_agent", backendId: "opencode" });
 
