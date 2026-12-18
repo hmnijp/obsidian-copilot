@@ -70,6 +70,38 @@ describe("chatReply", () => {
           .text
       ).toBe("");
     });
+
+    it("fork: drops reasoning blocks from the preview, keeping the answer after them", () => {
+      const answerWithThinking = message(
+        AI_SENDER,
+        "<think>The user just says hello. Respond in Russian.</think>Привет! Всё хорошо."
+      );
+      expect(summarizeLastMessage([followUp, answerWithThinking], resolveImage).text).toBe(
+        "Привет! Всё хорошо."
+      );
+    });
+
+    it("fork: drops several and multiline reasoning blocks", () => {
+      const messageWithBlocks = message(
+        AI_SENDER,
+        "First <think>\nline one\nline two\n</think>Second <think>x</think>Done."
+      );
+      expect(summarizeLastMessage([messageWithBlocks], resolveImage).text).toBe(
+        "First Second Done."
+      );
+    });
+
+    it("fork: drops an unclosed reasoning block to the end without leaving tags", () => {
+      const partial = message(AI_SENDER, "Answer <think>still thinking");
+      expect(summarizeLastMessage([partial], resolveImage).text).toBe("Answer");
+      const onlyThinking = message(AI_SENDER, "<think>still thinking");
+      expect(summarizeLastMessage([onlyThinking], resolveImage).text).toBe("");
+    });
+
+    it("fork: leaves an answer without reasoning blocks unchanged", () => {
+      const plain = message(AI_SENDER, "Plain **answer**.");
+      expect(summarizeLastMessage([plain], resolveImage).text).toBe("Plain answer.");
+    });
   });
 
   describe("summarizeTurnEnd()", () => {

@@ -141,10 +141,21 @@ function safeDecode(destination: string): string {
   }
 }
 
+const REASONING_BLOCK = /<think\b[^>]*>[\s\S]*?<\/think>/gi;
+const UNCLOSED_REASONING = /<think\b[^>]*>[\s\S]*$/i;
+const REASONING_TAG = /<\/?think\b[^>]*>/gi;
+
+function stripReasoning(markdown: string): string {
+  return markdown
+    .replace(REASONING_BLOCK, "")
+    .replace(UNCLOSED_REASONING, "")
+    .replace(REASONING_TAG, "");
+}
+
 function plainText(markdown: string): string {
   return MARKDOWN_SYNTAX.reduce(
     (text, [syntax, replacement]) => text.replace(syntax, replacement),
-    markdown
+    stripReasoning(markdown)
   ).replace(/\s+/g, " ");
 }
 
