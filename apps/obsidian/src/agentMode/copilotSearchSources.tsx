@@ -254,7 +254,9 @@ export async function createCopilotSearchHome(
       "Makes a project and starts a chat in it.",
       () =>
         new NewProjectModal(plugin.app, async (name, workspace) => {
-          const projectId = await createNamedProject(plugin.app, name, workspace);
+          const projectId = workspace
+            ? await createNamedProject(plugin.app, name, workspace)
+            : await createNamedProject(plugin.app, name);
           // The home moves its empty chat to the project its next chat starts in, so the new project is made that one first.
           // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
           rememberLastProject(projectId);
