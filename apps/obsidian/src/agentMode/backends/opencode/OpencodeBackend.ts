@@ -62,6 +62,7 @@ export const OPENCODE_MODE_CONFIG_OPTION_ID = "mode";
 export const OPENCODE_CANONICAL_MODE_AGENT_IDS: Partial<Record<CopilotMode, string>> = {
   default: OPENCODE_COPILOT_BUILD_AGENT_ID,
   auto: OPENCODE_BUILTIN_BUILD_AGENT_ID,
+  plan: "plan",
 };
 
 export interface OpencodeModelDeps {
