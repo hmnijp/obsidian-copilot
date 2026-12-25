@@ -6,14 +6,8 @@ import type { QuoteContext } from "@/types/message";
 import { EditorSelection, type Text } from "@codemirror/state";
 import { BlockType, EditorView, ViewPlugin, type Rect, type ViewUpdate } from "@codemirror/view";
 import { logWarn } from "@/logger";
-import {
-  Component,
-  editorInfoField,
-  MarkdownRenderer,
-  MarkdownView,
-  type FileView,
-  type Plugin,
-} from "obsidian";
+import { viewFilePath } from "@/utils/fileViewPath";
+import { Component, editorInfoField, MarkdownRenderer, FileView, type Plugin } from "obsidian";
 
 type NoteQuote = Extract<QuoteContext, { sourceType: "note" }>;
 
@@ -348,12 +342,23 @@ export function watchNoteQuoteHighlights(
   source: NoteQuoteSource
 ): (quoteId: string) => boolean {
   const { workspace } = plugin.app;
+  const markdownViews = (): FileView[] => {
+    const views = new Set<FileView>();
+    for (const { view } of workspace.getLeavesOfType("markdown")) views.add(view as FileView);
+    if (typeof workspace.iterateAllLeaves === "function") {
+      workspace.iterateAllLeaves((leaf) => {
+        const view = leaf.view as FileView & { editor?: { cm?: EditorView } };
+        if (view.editor?.cm) views.add(view);
+      });
+    }
+    return [...views];
+  };
   const highlightAll = (quotes: readonly QuoteContext[], only?: EditorView) => {
-    for (const { view } of workspace.getLeavesOfType("markdown")) {
-      if (!(view instanceof MarkdownView) || !view.file || !view.editor.cm) continue;
-      const { cm } = view.editor;
+    for (const view of markdownViews()) {
+      const cm = (view as FileView & { editor?: { cm?: EditorView } }).editor?.cm;
+      if (!cm) continue;
       if (only && cm !== only) continue;
-      highlightQuotes(cm, notePassages(quotes, view.file.path));
+      highlightQuotes(cm, notePassages(quotes, viewFilePath(view)));
     }
   };
   const findQuote = (quoteId: string) => source.quotes()?.find(({ id }) => id === quoteId);
@@ -364,7 +369,7 @@ export function watchNoteQuoteHighlights(
     const active = new Set<FileView>();
     for (const leaf of workspace.getLeavesOfType("pdf")) {
       const view = leaf.view as FileView;
-      const passages = notePassages(quotes, view.file?.path);
+      const passages = notePassages(quotes, viewFilePath(view));
       // Scrolling a PDF rebuilds its pages, so only observe viewers with a quote in the current chat. https://github.com/Brevilabs/obsidian-copilot-private/issues/1150
       if (!passages.length) continue;
       active.add(view);
@@ -416,7 +421,8 @@ export function watchNoteQuoteHighlights(
     for (const marks of pdfMarks.values()) {
       const { view } = marks;
       const scroller = view.contentEl.querySelector(".pdf-viewer-container");
-      if (!scroller || view.file?.path !== quote.notePath || !view.containerEl.isShown()) continue;
+      if (!scroller || viewFilePath(view) !== quote.notePath || !view.containerEl.isShown())
+        continue;
       const reveal = () => {
         const rendered = marks.passages.ranges.get(quote.id);
         const pane = scroller.getBoundingClientRect();
@@ -478,9 +484,10 @@ export function watchNoteQuoteHighlights(
   return (quoteId) => {
     const quote = findQuote(quoteId);
     if (quote?.sourceType === "note" && revealInPdf(quote)) return true;
-    for (const { view } of workspace.getLeavesOfType("markdown")) {
-      if (!quote || !(view instanceof MarkdownView) || !view.editor.cm?.dom.isShown()) continue;
-      const { cm } = view.editor;
+    for (const view of markdownViews()) {
+      if (!quote) continue;
+      const cm = (view as FileView & { editor?: { cm?: EditorView } }).editor?.cm;
+      if (!cm?.dom.isShown()) continue;
       const range = quoteHighlight.getRanges(cm).find(({ id }) => id === quoteId);
       if (!range) continue;
       const pane = cm.scrollDOM.getBoundingClientRect();

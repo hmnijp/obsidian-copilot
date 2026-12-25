@@ -314,6 +314,29 @@ describe("conversationHistory", () => {
       expect(history.truncated).toBe(true);
     });
 
+    it("localizes vault links in earlier turns for an external project", () => {
+      const block = buildConversationHistoryBlock(
+        [histMsg(USER_SENDER, "open [README](README.md) and [[hidshaper]]")],
+        SAVED_HISTORY_MAX_CHARS,
+        null,
+        noSavedImages,
+        undefined,
+        {
+          vaultRoot: "/Users/me/Vault",
+          cwd: "/Users/me/code/app",
+          linkStyle: "wikilinks",
+          absolutePath: (vaultPath: string) => `/Users/me/Vault/${vaultPath}`,
+          resolveLink: (target: string) =>
+            target === "hidshaper"
+              ? "/Users/me/Vault/RANDOM/soft/hidshaper.md"
+              : "/Users/me/Vault/README.md",
+        }
+      );
+
+      expect(block?.text).toContain("[README](/Users/me/Vault/README.md)");
+      expect(block?.text).toContain("[hidshaper](/Users/me/Vault/RANDOM/soft/hidshaper.md)");
+    });
+
     it("returns null for an empty transcript", () => {
       expect(
         buildConversationHistoryBlock([], SAVED_HISTORY_MAX_CHARS, null, noSavedImages)

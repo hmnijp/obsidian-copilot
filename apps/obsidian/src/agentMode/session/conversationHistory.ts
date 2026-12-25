@@ -1,6 +1,10 @@
 import type { AgentChatMessage } from "@/agentMode/session/types";
 import { diffTargetPaths, editTargetPaths } from "@/agentMode/session/editTargets";
-import { agentPathFormatter, type AgentPathContext } from "@/agentMode/session/promptEnvelope";
+import {
+  agentPathFormatter,
+  localizeVaultLinksForAgent,
+  type AgentPathContext,
+} from "@/agentMode/session/promptEnvelope";
 import { USER_SENDER } from "@/constants";
 import { escapeXml } from "@/LLMProviders/chainRunner/utils/xmlParsing";
 import { CHAT_IMAGE_EMBED } from "@/utils/chatImagePersistence";
@@ -95,12 +99,14 @@ function renderTurnContent(
   // The agent gets the saved file of each earlier image so it can open it, never the image data; a reopened chat holds its images as note embeds.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/907
   const images = attachedImages(message.content);
-  const prose = message.message
+  const rawProse = message.message
     .replace(CHAT_IMAGE_EMBED, (embed) => {
       images.push(embed);
       return "";
     })
     .trim();
+  const prose =
+    message.sender === USER_SENDER ? localizeVaultLinksForAgent(rawProse, pathContext) : rawProse;
   if (prose.length > 0) segments.push(prose);
   const tools = toolsUsedLines(message, vaultBase);
   if (tools.length > 0) segments.push(`[tools used]\n${tools.join("\n")}`);

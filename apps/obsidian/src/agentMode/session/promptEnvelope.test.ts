@@ -6,6 +6,7 @@ import {
   buildUserDisplayContent,
   buildUserMessage,
   extractText,
+  localizeVaultLinksForAgent,
   serializeWebTabContext,
   stripUserMessageWrapper,
 } from "./promptEnvelope";
@@ -188,6 +189,36 @@ describe("promptEnvelope", () => {
       );
       const text = (blocks[0] as { type: "text"; text: string }).text;
       expect(text).toContain("- /Users/me/Vault/projects/copilot.md (lines 12-18):");
+    });
+
+    it("fork: keeps an external note excerpt's absolute path unprefixed", () => {
+      const blocks = buildPromptBlocks(
+        "explain",
+        {
+          notes: [],
+          urls: [],
+          selectedTextContexts: [
+            {
+              id: "external",
+              sourceType: "note",
+              notePath: "C:/Users/me/Project/README.md",
+              noteTitle: "README",
+              startLine: 1,
+              endLine: 2,
+              content: "External passage",
+            },
+          ],
+        },
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        PROJECT_PATHS
+      );
+      const text = (blocks[0] as { type: "text"; text: string }).text;
+      expect(text).toContain("- C:/Users/me/Project/README.md (lines 1-2):");
+      expect(text).not.toContain("/Users/me/Vault/C:/Users/me/Project/README.md");
     });
 
     it("fork: treats a Windows path that differs only by case and separators as the vault working directory", () => {
@@ -619,6 +650,71 @@ describe("promptEnvelope", () => {
         "<web_tab_context>page</web_tab_context>"
       );
       expect(processContextWebTabs).toHaveBeenCalledWith(webTabs);
+    });
+  });
+
+  describe("localizeVaultLinksForAgent()", () => {
+    const context = {
+      vaultRoot: "/Users/me/Vault",
+      cwd: "/Users/me/code/app",
+      linkStyle: "wikilinks" as const,
+      absolutePath: (vaultPath: string) => `/Users/me/Vault/${vaultPath}`,
+      resolveLink: (target: string) =>
+        ({
+          "README.md": "/Users/me/Vault/README.md",
+          hidshaper: "/Users/me/Vault/RANDOM/soft/hidshaper.md",
+          "My Note": "/Users/me/Vault/My Note.md",
+        })[target] ?? null,
+    };
+
+    it("turns vault-relative markdown and wiki links in an external project prompt into absolute links", () => {
+      expect(
+        localizeVaultLinksForAgent(
+          "[README](README.md#Part) [[hidshaper|Shaper]] ![img](README.md) [web](https://example.com) [abs](C:/x.md)",
+          context
+        )
+      ).toBe(
+        "[README](/Users/me/Vault/README.md#Part) [Shaper](/Users/me/Vault/RANDOM/soft/hidshaper.md) ![img](/Users/me/Vault/README.md) [web](https://example.com) [abs](C:/x.md)"
+      );
+    });
+
+    it("wraps localized links with spaces in angle brackets and leaves code and unknown links untouched", () => {
+      expect(
+        localizeVaultLinksForAgent(
+          "`[README](README.md)` [[My Note]] [Missing](missing.md) [[Missing]]",
+          context
+        )
+      ).toBe(
+        "`[README](README.md)` [My Note](</Users/me/Vault/My Note.md>) [Missing](missing.md) [[Missing]]"
+      );
+    });
+
+    it("leaves links alone when the session already works in the vault root", () => {
+      expect(
+        localizeVaultLinksForAgent("[README](README.md) [[hidshaper]]", {
+          ...context,
+          cwd: "/Users/me/Vault/",
+        })
+      ).toBe("[README](README.md) [[hidshaper]]");
+    });
+
+    it("gives an external project prompt its workspace roots even without attached context", () => {
+      const blocks = buildPromptBlocks(
+        "[README](README.md)",
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        context
+      );
+      const text = (blocks[0] as { type: "text"; text: string }).text;
+      expect(text).toContain("The vault root is `/Users/me/Vault`");
+      expect(text).toContain("your working directory is `/Users/me/code/app`");
+      expect(text).toContain(
+        "<user-message>\n[README](/Users/me/Vault/README.md)\n</user-message>"
+      );
     });
   });
 

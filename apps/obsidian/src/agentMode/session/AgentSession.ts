@@ -1064,6 +1064,10 @@ export class AgentSession implements ChatStateHost, ChatView {
       cwd: this.cwd,
       linkStyle: vaultLinkStyle(app),
       absolutePath: (vaultPath) => adapter.getFullPath(vaultPath),
+      resolveLink: (target) => {
+        const file = app.metadataCache?.getFirstLinkpathDest?.(target, "");
+        return file ? adapter.getFullPath(file.path) : null;
+      },
     };
   }
 

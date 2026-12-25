@@ -4,6 +4,7 @@ import {
   type SelectionReport,
 } from "@/selection/selectionStore";
 import { isSourceModeOn } from "@/utils";
+import { viewFilePath, viewNoteTitle } from "@/utils/fileViewPath";
 import { EditorView } from "@codemirror/view";
 import { editorInfoField, FileView, MarkdownView, type App, type Plugin } from "obsidian";
 import { v4 as uuidv4 } from "uuid";
@@ -95,19 +96,31 @@ function pdfPassage(page: HTMLElement, range: Range, content: string) {
   return { pdfPassage: { page: Number(page.dataset.pageNumber), copiesBefore } };
 }
 
+function activeFileView(app: App): FileView | null {
+  const typed = app.workspace.getActiveViewOfType(FileView);
+  if (typed) return typed;
+  const leaf = app.workspace.getMostRecentLeaf?.();
+  const view = leaf?.view as FileView | undefined;
+  return view?.containerEl ? view : null;
+}
+
 export function noteSelection(app: App, target: Element): NoteSelection | null {
-  const view = app.workspace.getActiveViewOfType(FileView);
-  const file = view?.file;
-  if (!view || !file || !view.containerEl.contains(target)) return null;
+  const view = activeFileView(app);
+  if (!view || !view.containerEl?.contains(target)) return null;
+  const file = view.file;
+  const notePath = viewFilePath(view);
+  if (!notePath) return null;
+  const noteTitle = file?.basename ?? viewNoteTitle(view, notePath);
   const markdown = view instanceof MarkdownView ? view : null;
+  const editorEl = target.closest<HTMLElement>(".cm-editor");
 
   const quote = (content: string, startLine: number, endLine: number): NoteQuote => ({
     id: uuidv4(),
     sourceType: "note",
     quoted: true,
     content,
-    noteTitle: file.basename,
-    notePath: file.path,
+    noteTitle,
+    notePath,
     startLine,
     endLine,
   });
@@ -144,7 +157,6 @@ export function noteSelection(app: App, target: Element): NoteSelection | null {
   }
 
   // Plugins such as LaTeX Live edit other files in a CodeMirror editor of their own, whose text users quote like a note's. https://github.com/Brevilabs/obsidian-copilot-private/issues/1127
-  const editorEl = target.closest<HTMLElement>(".cm-editor");
   const cm = markdown ? markdown.editor.cm : editorEl && EditorView.findFromDOM(editorEl);
   if (!cm) return null;
   const { doc: text, selection } = cm.state;

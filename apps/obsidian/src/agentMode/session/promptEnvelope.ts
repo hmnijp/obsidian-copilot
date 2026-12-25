@@ -20,6 +20,7 @@ export interface AgentPathContext {
   cwd: string;
   linkStyle: VaultLinkStyle;
   absolutePath: (vaultPath: string) => string;
+  resolveLink?: (target: string) => string | null;
 }
 
 const VAULT_IS_WORKING_DIRECTORY =
@@ -45,7 +46,83 @@ export function agentPathFormatter(
 ): (vaultPath: string) => string {
   if (!pathContext || isWorkingDirectoryTheVault(pathContext)) return (vaultPath) => vaultPath;
   const absolutePath = pathContext.absolutePath;
-  return (vaultPath) => absolutePath(vaultPath);
+  return (vaultPath) => (isAbsolutePath(vaultPath) ? vaultPath : absolutePath(vaultPath));
+}
+
+function isAbsolutePath(path: string): boolean {
+  return path.startsWith("/") || /^[A-Za-z]:[\\/]/.test(path) || path.startsWith("\\\\");
+}
+
+function splitLinkAnchor(target: string): { path: string; anchor: string } {
+  const index = target.indexOf("#");
+  return index === -1
+    ? { path: target, anchor: "" }
+    : { path: target.slice(0, index), anchor: target.slice(index) };
+}
+
+export function localizeVaultLinksForAgent(
+  text: string,
+  pathContext: AgentPathContext | undefined
+): string {
+  if (!pathContext || isWorkingDirectoryTheVault(pathContext)) return text;
+  const resolve = (target: string): string | null => {
+    const { path, anchor } = splitLinkAnchor(target.trim());
+    if (!path) return null;
+    let decoded = path;
+    try {
+      decoded = decodeURIComponent(path);
+    } catch {
+      decoded = path;
+    }
+    if (/^[A-Za-z][A-Za-z0-9+.-]*:/.test(decoded) || isAbsolutePath(decoded)) return null;
+    const vaultPath =
+      decoded.startsWith("/") && !decoded.startsWith("//") ? decoded.slice(1) : decoded;
+    const resolved = pathContext.resolveLink
+      ? pathContext.resolveLink(vaultPath)
+      : pathContext.absolutePath(vaultPath);
+    return resolved ? `${resolved}${anchor}` : null;
+  };
+  const parts = text.split(/(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]*`)/g);
+  return parts
+    .map((part, index) => (index % 2 === 1 ? part : localizePlainLinks(part, resolve)))
+    .join("");
+}
+
+function localizePlainLinks(text: string, resolve: (target: string) => string | null): string {
+  const withMarkdownLinks = text.replace(
+    /(!?)\[([^\]]*)\]\((<[^>]+>|[^)\s]+)((?:\s+"[^"]*")?)\)/g,
+    (match, bang: string, label: string, rawTarget: string, title: string) => {
+      const target =
+        rawTarget.startsWith("<") && rawTarget.endsWith(">") ? rawTarget.slice(1, -1) : rawTarget;
+      const resolved = resolve(target);
+      if (!resolved) return match;
+      return `${bang}[${label}](${linkDestination(resolved)}${title})`;
+    }
+  );
+  return withMarkdownLinks.replace(
+    /(!?)\[\[([^\]|#]+)(#[^\]|]+)?(?:\|([^\]]+))?\]\]/g,
+    (
+      match,
+      bang: string,
+      target: string,
+      anchor: string | undefined,
+      alias: string | undefined
+    ) => {
+      const resolved = resolve(`${target.trim()}${anchor?.trim() ?? ""}`);
+      if (!resolved) return match;
+      const label = alias?.trim() || `${target.trim()}${anchor?.trim() ?? ""}`;
+      return `${bang}[${label}](${linkDestination(resolved)})`;
+    }
+  );
+}
+
+function linkDestination(path: string): string {
+  return /\s/.test(path) ? `<${path}>` : path;
+}
+
+function workspaceContextBlock(pathContext: AgentPathContext | undefined): string | null {
+  if (!pathContext || isWorkingDirectoryTheVault(pathContext)) return null;
+  return `The vault root is \`${pathContext.vaultRoot}\` and your working directory is \`${pathContext.cwd}\`.`;
 }
 
 export function stripUserMessageWrapper(content: string): string {
@@ -112,20 +189,22 @@ export function buildPromptBlocks(
   projectContextUpdatesBlock?: string | null,
   pathContext?: AgentPathContext
 ): PromptContent[] {
+  const contextEnvelope = buildContextEnvelope(context, pathContext);
   const sections = [
     projectContextBlock?.trim() || null,
     projectContextUpdatesBlock?.trim() || null,
     leadingContextBlock?.trim() || null,
-    buildContextEnvelope(context, pathContext),
+    contextEnvelope ?? workspaceContextBlock(pathContext),
     agentMentionsBlock(context?.agents),
     buildWebSelectionBlocks(context),
     buildChatQuoteBlock(context),
     webTabBlock?.trim() || null,
   ].filter((s): s is string => Boolean(s));
   const head = sections.length > 0 ? sections.join("\n\n") : null;
+  const localizedText = localizeVaultLinksForAgent(displayText, pathContext);
   const headText = head
-    ? `${head}\n\n<user-message>\n${displayText}\n</user-message>`
-    : displayText;
+    ? `${head}\n\n<user-message>\n${localizedText}\n</user-message>`
+    : localizedText;
   const extras = content ?? [];
   if (extras.length === 0) return [{ type: "text", text: headText }];
   return [{ type: "text", text: headText }, ...extras];

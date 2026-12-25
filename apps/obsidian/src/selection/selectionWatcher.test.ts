@@ -511,6 +511,42 @@ describe("selectionWatcher", () => {
       expect(noteSelection(app, card)?.quotes).toBeUndefined();
       cm.destroy();
     });
+
+    it("reads a selection in an external file opened as an editor view without a vault TFile", () => {
+      const containerEl = document.createElement("div");
+      document.body.append(containerEl);
+      const cm = new EditorView({
+        parent: containerEl,
+        state: EditorState.create({
+          doc: "External line\nSecond line",
+          selection: EditorSelection.range(21, 25),
+        }),
+      });
+      jest.spyOn(cm, "coordsAtPos").mockReturnValue(CARET);
+      const view = viewOf(MarkdownView, {
+        file: null,
+        containerEl,
+        editor: { cm },
+        getMode: () => "source",
+        getState: () => ({ mode: "source", file: "C:/Users/me/Project/README.md" }),
+      });
+      const app = {
+        workspace: { ...mainWindowWorkspace(), getActiveViewOfType: activeViewOfType(view) },
+      } as unknown as App;
+
+      const selection = noteSelection(app, cm.contentDOM);
+
+      expect(selection?.quotes).toEqual([
+        expect.objectContaining({
+          content: "line",
+          noteTitle: "README",
+          notePath: "C:/Users/me/Project/README.md",
+          startLine: 2,
+          endLine: 2,
+        }),
+      ]);
+      cm.destroy();
+    });
   });
 
   describe("watchNoteSelections()", () => {
