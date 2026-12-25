@@ -9,6 +9,8 @@ import {
 } from "lexical";
 import { BasePillNode, getEditorDocument, SerializedBasePillNode } from "./BasePillNode";
 import { TruncatedPillText } from "./TruncatedPillText";
+import { AppContext } from "@/context";
+import { noteLinkBrackets, vaultLinkStyle } from "@/utils/noteLink";
 import { PillBadge } from "./PillBadge";
 
 export interface SerializedNotePillNode extends SerializedBasePillNode {
@@ -132,6 +134,8 @@ interface NotePillComponentProps {
 }
 
 function NotePillComponent({ node }: NotePillComponentProps): JSX.Element {
+  const app = React.useContext(AppContext);
+  const brackets = noteLinkBrackets(app ? vaultLinkStyle(app) : "wikilinks");
   const noteTitle = node.getNoteTitle();
   const notePath = node.getNotePath();
   const lowerPath = notePath.toLowerCase();
@@ -145,8 +149,8 @@ function NotePillComponent({ node }: NotePillComponentProps): JSX.Element {
       <div className="tw-flex tw-items-center tw-gap-1">
         <TruncatedPillText
           content={noteTitle}
-          openBracket="[["
-          closeBracket="]]"
+          openBracket={brackets.open}
+          closeBracket={brackets.close}
           tooltipContent={tooltipContent}
         />
         {isPdf && <span className="tw-text-xs tw-text-faint">pdf</span>}

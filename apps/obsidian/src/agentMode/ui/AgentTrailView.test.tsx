@@ -15,12 +15,19 @@ jest.mock("@/agentMode/ui/AgentMarkdownText", () => ({
     text,
     miyoPaths,
     streaming,
+    linkRoot,
   }: {
     text: string;
     miyoPaths?: string[];
     streaming?: boolean;
+    linkRoot?: string;
   }) => (
-    <div data-testid="agent-md" data-streaming={streaming} data-miyo-paths={miyoPaths?.join("|")}>
+    <div
+      data-testid="agent-md"
+      data-streaming={streaming}
+      data-miyo-paths={miyoPaths?.join("|")}
+      data-link-root={linkRoot}
+    >
       {text}
     </div>
   ),
@@ -110,6 +117,14 @@ const LINT = toolCall("b1", {
 });
 
 describe("AgentTrail", () => {
+  it("passes the session link root to its markdown replies", () => {
+    renderTrail({ linkRoot: "C:/Users/me/project" });
+
+    expect(screen.getByTestId("agent-md").getAttribute("data-link-root")).toBe(
+      "C:/Users/me/project"
+    );
+  });
+
   it("ends the live text lifecycle when the turn stops (https://github.com/Brevilabs/obsidian-copilot-private/issues/883)", () => {
     const parts = [text("Earlier"), text("Arriving")];
     const view = renderTrail({ parts, isStreaming: true });

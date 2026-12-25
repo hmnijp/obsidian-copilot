@@ -14,6 +14,7 @@ export interface MarkdownProps {
   sourcePath: string;
   text: string;
   streaming?: boolean;
+  linkRoot?: string;
 }
 
 // Streaming re-renders replace every element, so a link pressed mid-stream is gone when the
@@ -60,6 +61,7 @@ export function Markdown({
   sourcePath,
   text,
   streaming = false,
+  linkRoot,
 }: MarkdownProps): React.ReactElement {
   const app = useApp();
   const targetRef = React.useRef<HTMLDivElement | null>(null);
@@ -76,7 +78,19 @@ export function Markdown({
     component.load();
     if (!nested) target.classList.add("markdown-rendered");
     target.replaceChildren();
-    void renderMarkdown(app, shownText, target, sourcePath, component, runDataviewQueries)
+    void (
+      linkRoot
+        ? renderMarkdown(
+            app,
+            shownText,
+            target,
+            sourcePath,
+            component,
+            runDataviewQueries,
+            linkRoot
+          )
+        : renderMarkdown(app, shownText, target, sourcePath, component, runDataviewQueries)
+    )
       .then(() => {
         if (cancelled) return;
         fadeRef.current?.apply(target);
@@ -93,7 +107,7 @@ export function Markdown({
       component.unload();
       target.replaceChildren();
     };
-  }, [app, nested, onRendered, runDataviewQueries, shownText, sourcePath]);
+  }, [app, nested, onRendered, runDataviewQueries, shownText, sourcePath, linkRoot]);
 
   return <div className={cn(className)} onPointerDown={hold} ref={targetRef} />;
 }

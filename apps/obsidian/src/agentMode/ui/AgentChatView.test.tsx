@@ -113,6 +113,7 @@ function chatManager(hasMessages: boolean | (() => boolean)): AgentSessionManage
     internalId: "session-1",
     chatInputId: "input-1",
     backendId: "claude",
+    cwd: "C:/Users/me/project",
     hasUserVisibleMessages: typeof hasMessages === "function" ? hasMessages : () => hasMessages,
     getReportEvidence: () => undefined,
   };
@@ -273,6 +274,14 @@ describe("AgentChatView", () => {
 
       expect(mockMessagesProps).toHaveBeenLastCalledWith(
         expect.objectContaining({ transcriptClassName: "tw-pt-3" })
+      );
+    });
+
+    it("gives the chat messages the session workspace as the link root", () => {
+      renderView(true);
+
+      expect(mockMessagesProps).toHaveBeenLastCalledWith(
+        expect.objectContaining({ linkRoot: "C:/Users/me/project" })
       );
     });
 

@@ -10,6 +10,8 @@ interface AgentMarkdownTextProps {
   streaming?: boolean;
   app: App;
   miyoPaths?: readonly string[];
+  sourcePath?: string;
+  linkRoot?: string;
 }
 
 export const AgentMarkdownText: React.FC<AgentMarkdownTextProps> = ({
@@ -17,19 +19,22 @@ export const AgentMarkdownText: React.FC<AgentMarkdownTextProps> = ({
   streaming = false,
   app,
   miyoPaths = EMPTY_MIYO_PATHS,
+  sourcePath,
+  linkRoot,
 }) => {
-  const sourcePath = app.workspace.getActiveFile()?.path ?? "";
-  const { markFoundLinks, badges } = useMiyoLinkBadges(app, sourcePath, miyoPaths);
+  const resolvedSourcePath = sourcePath ?? app.workspace.getActiveFile()?.path ?? "";
+  const { markFoundLinks, badges } = useMiyoLinkBadges(app, resolvedSourcePath, miyoPaths);
   const shown = useSmoothedText(text, streaming);
   return (
     <>
       <Markdown
         className="tw-p-1 tw-text-sm"
-        sourcePath={sourcePath}
+        sourcePath={resolvedSourcePath}
         text={shown}
         streaming={streaming}
         onRendered={markFoundLinks}
         runDataviewQueries
+        linkRoot={linkRoot}
       />
       {badges}
     </>

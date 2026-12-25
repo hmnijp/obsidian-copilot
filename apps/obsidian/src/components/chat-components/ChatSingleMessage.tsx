@@ -287,6 +287,7 @@ interface ChatSingleMessageProps {
   message: ChatMessage;
   app: App;
   sourcePath?: string;
+  linkRoot?: string;
   isStreaming: boolean;
   onRegenerate?: () => void;
   onEdit?: (newMessage: string) => void;
@@ -302,6 +303,7 @@ const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
   message,
   app,
   sourcePath = "",
+  linkRoot,
   isStreaming,
   onRegenerate,
   onEdit,
@@ -357,9 +359,6 @@ const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
 
   const preprocess = useCallback(
     (content: string): string => {
-      const activeFile = app.workspace.getActiveFile();
-      const sourcePath = activeFile ? activeFile.path : "";
-
       const processCollapsibleSection = (
         content: string,
         tagName: string,
@@ -510,7 +509,7 @@ const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
 
       return processYouTubeEmbed(citationPlaceholderProcessed);
     },
-    [app, isStreaming, settings.enableInlineCitations, collapsibleOpenStateMap]
+    [app, sourcePath, isStreaming, settings.enableInlineCitations, collapsibleOpenStateMap]
   );
 
   useEffect(() => {
@@ -581,7 +580,6 @@ const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
 
       if (!isUnmountingRef.current) {
         const doc = contentRef.current.doc;
-        const sourcePath = app.workspace.getActiveFile()?.path ?? "";
         const existingToolCallIds = new Set<string>();
         const existingErrorIds = new Set<string>();
 
@@ -615,7 +613,19 @@ const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
 
             if (isStreaming && !textFades.current.has(segmentIndex))
               textFades.current.set(segmentIndex, new StreamingTextFade());
-            void renderMarkdown(app, segment.content, textDiv, sourcePath, componentRef.current!)
+            void (
+              linkRoot
+                ? renderMarkdown(
+                    app,
+                    segment.content,
+                    textDiv,
+                    sourcePath,
+                    componentRef.current!,
+                    false,
+                    linkRoot
+                  )
+                : renderMarkdown(app, segment.content, textDiv, sourcePath, componentRef.current!)
+            )
               .then(() => {
                 normalizeFootnoteRendering(textDiv);
                 textFades.current.get(segmentIndex)?.apply(textDiv);
@@ -744,6 +754,8 @@ const ChatSingleMessage: React.FC<ChatSingleMessageProps> = ({
     app,
     componentRef,
     isStreaming,
+    linkRoot,
+    sourcePath,
     preprocess,
     collapsibleOpenStateMap,
     parsedReasoningBlock,

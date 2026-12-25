@@ -2,6 +2,10 @@ import { logWarn } from "@/logger";
 
 export type VaultLinkStyle = "wikilinks" | "markdown";
 
+export function noteLinkBrackets(style: VaultLinkStyle): { open: string; close: string } {
+  return style === "markdown" ? { open: "[", close: "](...)" } : { open: "[[", close: "]]" };
+}
+
 export interface LinkableNote {
   path: string;
   basename: string;
@@ -32,5 +36,7 @@ export function vaultNoteLink(app: unknown, file: LinkableNote, sourcePath = "")
   } catch (error) {
     logWarn(`[noteLink] could not generate a link for ${file.path}`, error);
   }
-  return `[[${file.basename}]]`;
+  return vaultLinkStyle(app) === "markdown"
+    ? `[${file.basename}](${file.path})`
+    : `[[${file.basename}]]`;
 }

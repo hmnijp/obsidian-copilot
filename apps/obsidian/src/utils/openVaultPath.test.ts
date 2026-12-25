@@ -2,6 +2,7 @@ import {
   openFileInTab,
   openLinkClickProps,
   openVaultPath,
+  resolveProjectRelativeFile,
   type OpenPane,
 } from "@/utils/openVaultPath";
 import { openWithSystemDefault } from "@/utils/openWithSystemDefault";
@@ -10,6 +11,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as nodePath from "node:path";
+import { pathToFileURL } from "node:url";
 import { App, FileSystemAdapter, TFile } from "obsidian";
 import React from "react";
 
@@ -240,6 +242,72 @@ describe("openVaultPath", () => {
         expect(app.workspace.openLinkText).toHaveBeenCalledWith(path, "", "tab");
       }
     );
+
+    it("opens a file URL to a vault note as a vault note with its anchor", () => {
+      const vaultDir = fs.mkdtempSync(nodePath.join(os.tmpdir(), "ovp-file-url-vault-"));
+      try {
+        const file = nodePath.join(vaultDir, "README.md");
+        fs.writeFileSync(file, "hi");
+        const app = buildApp(vaultDir, ["README.md"]);
+
+        open(app, `${pathToFileURL(file).href}#Heading`);
+
+        expect(app.workspace.openLinkText).toHaveBeenCalledWith("README.md#Heading", "", "tab");
+        expect(openWithSystemDefault).not.toHaveBeenCalled();
+      } finally {
+        fs.rmSync(vaultDir, { recursive: true, force: true });
+      }
+    });
+
+    it.each(["file:///", "file:"])(
+      "opens a file URL written as %s to an existing external file through the OS",
+      (prefix) => {
+        const projectDir = fs.mkdtempSync(nodePath.join(os.tmpdir(), "ovp-file-url-"));
+        try {
+          const file = nodePath.join(projectDir, "My Note.md");
+          fs.writeFileSync(file, "hi");
+          const url = pathToFileURL(file).href.replace(/^file:\/\/\//, prefix);
+          const app = buildApp(VAULT);
+
+          open(app, url);
+
+          expect(openWithSystemDefault).toHaveBeenCalledWith(file);
+          expect(app.workspace.openLinkText).not.toHaveBeenCalled();
+        } finally {
+          fs.rmSync(projectDir, { recursive: true, force: true });
+        }
+      }
+    );
+  });
+
+  describe("resolveProjectRelativeFile()", () => {
+    it("resolves a relative markdown target under the project root", () => {
+      const projectDir = fs.mkdtempSync(nodePath.join(os.tmpdir(), "ovp-project-"));
+      try {
+        const file = nodePath.join(projectDir, "README.md");
+        fs.writeFileSync(file, "hi");
+
+        expect(resolveProjectRelativeFile("README.md", projectDir)).toBe(file);
+        expect(resolveProjectRelativeFile("./docs/../README.md#Heading", projectDir)).toBe(
+          `${file}#Heading`
+        );
+        expect(resolveProjectRelativeFile("README", projectDir)).toBe(file);
+      } finally {
+        fs.rmSync(projectDir, { recursive: true, force: true });
+      }
+    });
+
+    it("returns null for missing files, absolute targets, and URL schemes", () => {
+      const projectDir = fs.mkdtempSync(nodePath.join(os.tmpdir(), "ovp-project-"));
+      try {
+        expect(resolveProjectRelativeFile("README.md", projectDir)).toBeNull();
+        expect(resolveProjectRelativeFile("C:/other/README.md", projectDir)).toBeNull();
+        expect(resolveProjectRelativeFile("https://example.com/README.md", projectDir)).toBeNull();
+        expect(resolveProjectRelativeFile("README.md", undefined)).toBeNull();
+      } finally {
+        fs.rmSync(projectDir, { recursive: true, force: true });
+      }
+    });
   });
 
   describe("openFileInTab()", () => {

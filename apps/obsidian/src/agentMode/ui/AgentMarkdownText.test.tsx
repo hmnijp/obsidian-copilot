@@ -96,5 +96,34 @@ describe("AgentMarkdownText", () => {
         true
       );
     });
+
+    it("passes the chat sourcePath and session linkRoot to the renderer", async () => {
+      const app = new App();
+      jest.mocked(renderMarkdown).mockImplementation(async (_app, text, target) => {
+        target.textContent = text;
+      });
+
+      render(
+        <AppContext.Provider value={app}>
+          <AgentMarkdownText
+            app={app}
+            text="[README.md](README.md)"
+            sourcePath="copilot/projects/demo/chats/chat.md"
+            linkRoot="C:/Users/me/project"
+          />
+        </AppContext.Provider>
+      );
+
+      expect(await screen.findByText("[README.md](README.md)")).not.toBeNull();
+      expect(renderMarkdown).toHaveBeenCalledWith(
+        app,
+        "[README.md](README.md)",
+        expect.any(HTMLElement),
+        "copilot/projects/demo/chats/chat.md",
+        expect.anything(),
+        true,
+        "C:/Users/me/project"
+      );
+    });
   });
 });

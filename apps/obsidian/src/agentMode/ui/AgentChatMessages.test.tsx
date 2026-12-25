@@ -50,6 +50,7 @@ jest.mock("@/components/chat-components/ChatSingleMessage", () => ({
     responseText,
     hideFooter,
     sourcePath,
+    linkRoot,
     onContinue,
     revealed,
   }: {
@@ -58,6 +59,7 @@ jest.mock("@/components/chat-components/ChatSingleMessage", () => ({
     responseText?: string;
     hideFooter?: boolean;
     sourcePath?: string;
+    linkRoot?: string;
     onContinue?: () => void;
     revealed?: boolean;
   }) => {
@@ -66,6 +68,7 @@ jest.mock("@/components/chat-components/ChatSingleMessage", () => ({
       <div
         data-testid="single-message"
         data-source-path={sourcePath}
+        data-link-root={linkRoot}
         data-response-text={responseText}
         data-row={hideFooter ? "none" : "shown"}
         data-revealed={revealed ? "true" : undefined}
@@ -93,6 +96,7 @@ jest.mock("@/agentMode/ui/AgentTrailView", () => ({
     agentCancelCause,
     fileChanges,
     memorySaves,
+    linkRoot,
     onOpenFileChange,
     onContinue,
   }: {
@@ -105,6 +109,7 @@ jest.mock("@/agentMode/ui/AgentTrailView", () => ({
     agentCancelCause?: string;
     fileChanges?: TurnFileChange[];
     memorySaves?: { byCall: ReadonlyMap<string, unknown> } | null;
+    linkRoot?: string;
     onOpenFileChange?: (change: TurnFileChange) => void;
     onContinue?: () => void;
   }) => {
@@ -113,6 +118,7 @@ jest.mock("@/agentMode/ui/AgentTrailView", () => ({
       <div
         data-testid="agent-trail-timestamp"
         data-response-text={responseText}
+        data-link-root={linkRoot}
         data-row={hideFooter ? "none" : "shown"}
         data-duration={turnDurationMs}
       >
@@ -489,6 +495,27 @@ describe("AgentChatMessages", () => {
       expect(
         container.querySelector('[data-source-path="chat/Conversation.md"]')?.textContent
       ).toContain("[[Findings]]");
+    });
+
+    it("forwards the session workspace as the link root to messages and trails", () => {
+      const { container } = renderMessages(
+        [
+          assistantMessage("user-1", 1, { sender: "user", message: "[[Findings]]" }),
+          assistantMessage("answer-1", 2, {
+            parts: [{ kind: "text", text: "Done." }],
+          }),
+        ],
+        false,
+        { sourcePath: "chat/Conversation.md", linkRoot: "C:/Users/me/project" }
+      );
+      expect(
+        container.querySelector('[data-testid="single-message"]')?.getAttribute("data-link-root")
+      ).toBe("C:/Users/me/project");
+      expect(
+        container
+          .querySelector('[data-testid="agent-trail-timestamp"]')
+          ?.getAttribute("data-link-root")
+      ).toBe("C:/Users/me/project");
     });
 
     it("retains the latest completed turn duration with a static icon", () => {

@@ -277,6 +277,32 @@ describe("ChatSingleMessage", () => {
       }
     );
 
+    it("resolves assistant Markdown from the conversation source instead of the active editor", async () => {
+      const app = {
+        ...testApp,
+        workspace: { getActiveFile: () => ({ path: "other/Context.md" }) },
+      } as unknown as App;
+      render(
+        <TooltipProvider>
+          <ChatSingleMessage
+            sourcePath="chat/Conversation.md"
+            message={{ ...baseMessage, sender: "assistant", message: "[[MarkdownTarget]]" }}
+            app={app}
+            isStreaming={false}
+          />
+        </TooltipProvider>
+      );
+      await waitFor(() =>
+        expect(renderMarkdownMock).toHaveBeenCalledWith(
+          app,
+          "[[MarkdownTarget]]",
+          expect.any(HTMLElement),
+          "chat/Conversation.md?no-dataview",
+          expect.anything()
+        )
+      );
+    });
+
     it("passes user reasoning syntax to Markdown without assistant preprocessing", async () => {
       const markdown = "Explain this syntax: <think>draft</think>";
       render(

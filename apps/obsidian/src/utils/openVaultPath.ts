@@ -13,11 +13,12 @@ export interface OpenVaultPathOptions {
 }
 
 export function openVaultPath(app: App, rawPath: string, opts: OpenVaultPathOptions = {}): void {
-  let path = toExistingRootRelativeVaultPath(app, rawPath) ?? rawPath;
+  let path = normalizeFileUrl(rawPath) ?? rawPath;
+  path = toExistingRootRelativeVaultPath(app, path) ?? path;
   if (isAbsolutePath(path)) {
     const rel = toVaultRelative(path, getVaultBase(app));
     if (rel === path) {
-      void openWithSystemDefault(path);
+      void openWithSystemDefault(splitAnchor(path).filePath);
       return;
     }
     path = rel;
@@ -108,6 +109,60 @@ async function focusLeaf(
 interface UnindexedPathResolution {
   absolutePath: string;
   indexedPath: string | null;
+}
+
+export function isLocalFileLink(href: string): boolean {
+  return /^file:/i.test(href) || href.startsWith("\\\\") || isAbsolutePath(href);
+}
+
+function normalizeFileUrl(href: string): string | null {
+  if (!/^file:/i.test(href)) return null;
+  try {
+    const url = new URL(href);
+    let pathname = decodeURIComponent(url.pathname);
+    if (/^\/[A-Za-z]:/.test(pathname)) pathname = pathname.slice(1);
+    const host = url.host && url.host !== "localhost" ? `//${url.host}` : "";
+    const nodePath = requireNodeModule<typeof import("node:path")>("path");
+    return `${nodePath.normalize(`${host}${pathname}`)}${url.hash}`;
+  } catch {
+    return null;
+  }
+}
+
+export function resolveProjectRelativeFile(
+  rawPath: string,
+  linkRoot: string | undefined
+): string | null {
+  if (!linkRoot || !rawPath) return null;
+  const { filePath, anchor } = splitAnchor(rawPath);
+  if (
+    !filePath ||
+    isAbsolutePath(filePath) ||
+    filePath.startsWith("\\\\") ||
+    filePath.startsWith("~") ||
+    /^[A-Za-z][A-Za-z0-9+.-]*:/.test(filePath)
+  ) {
+    return null;
+  }
+  try {
+    const nodePath = requireNodeModule<typeof import("node:path")>("path");
+    const fs = requireNodeModule<typeof import("node:fs")>("fs");
+    const candidate = nodePath.resolve(linkRoot, filePath);
+    const existing =
+      existingFile(fs, candidate) ??
+      (!nodePath.extname(candidate) ? existingFile(fs, `${candidate}.md`) : null);
+    return existing ? `${existing}${anchor}` : null;
+  } catch {
+    return null;
+  }
+}
+
+function existingFile(fs: typeof import("node:fs"), candidate: string): string | null {
+  try {
+    return fs.statSync(candidate).isFile() ? candidate : null;
+  } catch {
+    return null;
+  }
 }
 
 function resolveUnindexedVaultPath(app: App, filePath: string): UnindexedPathResolution | null {

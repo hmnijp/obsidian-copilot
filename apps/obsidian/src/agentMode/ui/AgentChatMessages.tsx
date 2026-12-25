@@ -49,6 +49,7 @@ interface AgentChatMessagesProps {
   messages: AgentChatMessage[];
   plugin: CopilotPlugin;
   sourcePath?: string;
+  linkRoot?: string;
   currentPlan: CurrentPlan | null;
   pendingToolPermissions: PermissionPrompt[];
   pendingAskUserQuestions: AskUserQuestionPrompt[];
@@ -126,6 +127,7 @@ interface AgentMessageRowProps {
   message: AgentChatMessage;
   app: App;
   sourcePath: string;
+  linkRoot: string;
   responseText?: string;
   responseDurationMs?: number;
   isStreaming: boolean;
@@ -143,6 +145,7 @@ const AgentMessageRow = memo(function AgentMessageRow({
   message,
   app,
   sourcePath,
+  linkRoot,
   responseText,
   responseDurationMs,
   isStreaming,
@@ -205,6 +208,8 @@ const AgentMessageRow = memo(function AgentMessageRow({
             responseText={responseText}
             hideFooter={!endsResponse}
             app={app}
+            sourcePath={sourcePath}
+            linkRoot={linkRoot}
             turnStopReason={message.turnStopReason}
             agentCancelCause={message.agentCancelCause}
             errorText={message.isErrorMessage ? message.message : undefined}
@@ -228,6 +233,7 @@ const AgentMessageRow = memo(function AgentMessageRow({
         <>
           <ChatSingleMessage
             sourcePath={sourcePath}
+            linkRoot={linkRoot}
             message={adaptedMessage}
             app={app}
             isStreaming={false}
@@ -250,6 +256,7 @@ const AgentChatMessages = memo(
     messages,
     plugin,
     sourcePath = "",
+    linkRoot = "",
     currentPlan,
     pendingToolPermissions,
     pendingAskUserQuestions,
@@ -413,6 +420,7 @@ const AgentChatMessages = memo(
                         message={message}
                         app={app}
                         sourcePath={sourcePath}
+                        linkRoot={linkRoot}
                         responseText={
                           index === end ? joinResponseText(endReplies.map(replyText)) : undefined
                         }

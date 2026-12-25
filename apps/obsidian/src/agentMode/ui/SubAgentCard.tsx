@@ -17,6 +17,8 @@ interface SubAgentCardProps {
   childNodes: GroupedTrailNode[];
   truncated?: boolean;
   app: App;
+  sourcePath?: string;
+  linkRoot?: string;
   renderNode: (node: GroupedTrailNode, key: string | number) => React.ReactNode;
 }
 
@@ -25,6 +27,8 @@ export const SubAgentCard: React.FC<SubAgentCardProps> = ({
   childNodes,
   truncated,
   app,
+  sourcePath,
+  linkRoot,
   renderNode,
 }) => {
   const [open, setOpen] = useState(false);
@@ -66,7 +70,12 @@ export const SubAgentCard: React.FC<SubAgentCardProps> = ({
           </div>
           {promptOpen ? (
             <div className="tw-mt-1 tw-border-l-[2px] tw-border-border tw-pl-2">
-              <AgentMarkdownText text={inputPrompt} app={app} />
+              <AgentMarkdownText
+                text={inputPrompt}
+                app={app}
+                sourcePath={sourcePath}
+                linkRoot={linkRoot}
+              />
             </div>
           ) : null}
         </div>
@@ -80,7 +89,12 @@ export const SubAgentCard: React.FC<SubAgentCardProps> = ({
       )}
       {returnText ? (
         <div className="tw-my-1 tw-border-l-[2px] tw-border-border tw-pl-2">
-          <AgentMarkdownText text={returnText} app={app} />
+          <AgentMarkdownText
+            text={returnText}
+            app={app}
+            sourcePath={sourcePath}
+            linkRoot={linkRoot}
+          />
         </div>
       ) : null}
     </AgentActivityCard>

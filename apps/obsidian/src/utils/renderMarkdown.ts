@@ -1,4 +1,4 @@
-import { openVaultPath } from "@/utils/openVaultPath";
+import { isLocalFileLink, openVaultPath, resolveProjectRelativeFile } from "@/utils/openVaultPath";
 import { App, Component, Keymap, MarkdownRenderer } from "obsidian";
 
 type ModernRender = (
@@ -31,12 +31,38 @@ export async function renderMarkdown(
   el: HTMLElement,
   sourcePath: string,
   component: Component,
-  runDataviewQueries = false
+  runDataviewQueries = false,
+  linkRoot = ""
 ): Promise<void> {
   const render = (MarkdownRenderer as unknown as { render: ModernRender }).render;
-  await render(app, markdown, el, withoutDataview(sourcePath), component);
+  const source = linkRoot ? rewriteProjectMarkdownLinks(markdown, linkRoot) : markdown;
+  await render(app, source, el, withoutDataview(sourcePath), component);
   if (runDataviewQueries) renderDataviewQueries(app, el, sourcePath, component);
   wireInternalLinks(el, app, sourcePath, component);
+}
+
+export function rewriteProjectMarkdownLinks(markdown: string, linkRoot: string): string {
+  const parts = markdown.split(/(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]*`)/g);
+  return parts
+    .map((part, index) => (index % 2 === 1 ? part : rewritePlainMarkdownLinks(part, linkRoot)))
+    .join("");
+}
+
+function rewritePlainMarkdownLinks(text: string, linkRoot: string): string {
+  return text.replace(
+    /(?<!!)(\[[^\]]*\]\()(<[^>]+>|[^)\s]+)((?:\s+"[^"]*")?\))/g,
+    (match, open: string, target: string, suffix: string) => {
+      const raw = target.startsWith("<") && target.endsWith(">") ? target.slice(1, -1) : target;
+      let decoded = raw;
+      try {
+        decoded = decodeURIComponent(raw);
+      } catch {
+        decoded = raw;
+      }
+      const resolved = resolveProjectRelativeFile(decoded, linkRoot);
+      return resolved ? `${open}<${resolved}>${suffix}` : match;
+    }
+  );
 }
 
 // Agent Chat replies still show live results for `dataview` (DQL) blocks under the `?no-dataview` marker;
@@ -68,10 +94,9 @@ function wireInternalLinks(
 ): void {
   const handleClick = (e: MouseEvent): void => {
     const target = e.target as HTMLElement | null;
-    const link = target?.closest?.("a.internal-link") as HTMLAnchorElement | null;
+    const link = target?.closest?.("a.internal-link, a.external-link") as HTMLAnchorElement | null;
     if (!link || !el.contains(link)) return;
     if (e.button !== 0 && e.button !== 1) return;
-    e.preventDefault();
     const raw = link.getAttribute("data-href") || link.getAttribute("href");
     if (!raw) return;
     let href: string;
@@ -80,6 +105,10 @@ function wireInternalLinks(
     } catch {
       href = raw;
     }
+    const internal = link.classList.contains("internal-link");
+    if (!internal && !isLocalFileLink(href)) return;
+    e.preventDefault();
+    if (!internal) e.stopPropagation();
     openVaultPath(app, href, { sourcePath, pane: Keymap.isModEvent(e) });
   };
   el.addEventListener("click", handleClick);

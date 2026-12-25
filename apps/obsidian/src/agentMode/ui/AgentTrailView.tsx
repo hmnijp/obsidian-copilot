@@ -42,6 +42,8 @@ interface AgentTrailProps {
   responseText?: string;
   hideFooter?: boolean;
   app: App;
+  sourcePath?: string;
+  linkRoot?: string;
   turnStopReason?: StopReason;
   agentCancelCause?: AgentCancelCause;
   errorText?: string;
@@ -88,6 +90,8 @@ export const AgentTrail: React.FC<AgentTrailProps> = ({
   responseText,
   hideFooter = false,
   app,
+  sourcePath,
+  linkRoot,
   turnStopReason,
   agentCancelCause,
   errorText,
@@ -133,11 +137,13 @@ export const AgentTrail: React.FC<AgentTrailProps> = ({
         parts={parts}
         isStreaming={isStreaming}
         app={app}
+        sourcePath={sourcePath}
+        linkRoot={linkRoot}
         memorySaves={memorySaves ?? null}
       />
       {notice ? (
         <div className="tw-text-error">
-          <AgentMarkdownText text={notice} app={app} />
+          <AgentMarkdownText text={notice} app={app} sourcePath={sourcePath} linkRoot={linkRoot} />
         </div>
       ) : null}
       {turnStopReason !== undefined && fileChanges && fileChanges.length > 0 ? (
@@ -153,6 +159,8 @@ export const AgentTrail: React.FC<AgentTrailProps> = ({
 
 interface TrailContext {
   app: App;
+  sourcePath?: string;
+  linkRoot?: string;
   lastPart: AgentMessagePart | undefined;
   expansion: TrailExpansion;
   summaryCtx: ToolSummaryContext;
@@ -165,13 +173,17 @@ const LinearTrail: React.FC<{
   parts: AgentMessagePart[];
   isStreaming: boolean;
   app: App;
+  sourcePath?: string;
+  linkRoot?: string;
   memorySaves: MemorySaveTrail | null;
-}> = ({ parts, isStreaming, app, memorySaves }) => {
+}> = ({ parts, isStreaming, app, sourcePath, linkRoot, memorySaves }) => {
   const expansion = useTrailExpansion();
   const tasks = useAgentTasks();
   const summaryCtx = useMemo(() => ({ vaultBase: getVaultBase(app) }), [app]);
   const ctx: TrailContext = {
     app,
+    sourcePath,
+    linkRoot,
     lastPart: parts.length > 0 ? parts[parts.length - 1] : undefined,
     expansion,
     summaryCtx,
@@ -247,6 +259,8 @@ function renderNode(
           childNodes={children}
           truncated={node.truncated}
           app={ctx.app}
+          sourcePath={ctx.sourcePath}
+          linkRoot={ctx.linkRoot}
           renderNode={(n, k) => renderNode(n, k, ctx, atLiveEdge && n === lastChild, childTrailId)}
         />
       );
@@ -266,6 +280,8 @@ function renderNode(
             text={node.part.text}
             streaming={atLiveEdge}
             app={ctx.app}
+            sourcePath={ctx.sourcePath}
+            linkRoot={ctx.linkRoot}
             miyoPaths={ctx.miyoPaths}
           />
         </div>

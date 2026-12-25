@@ -1,4 +1,4 @@
-import { vaultLinkStyle, vaultNoteLink } from "./noteLink";
+import { noteLinkBrackets, vaultLinkStyle, vaultNoteLink } from "./noteLink";
 import { mockTFile } from "@/__tests__/mockObsidian";
 import type { App } from "obsidian";
 
@@ -45,6 +45,13 @@ describe("noteLink", () => {
     });
   });
 
+  describe("noteLinkBrackets()", () => {
+    it("draws a markdown link instead of a wikilink when the vault uses markdown links", () => {
+      expect(noteLinkBrackets("markdown")).toEqual({ open: "[", close: "](...)" });
+      expect(noteLinkBrackets("wikilinks")).toEqual({ open: "[[", close: "]]" });
+    });
+  });
+
   describe("vaultNoteLink()", () => {
     it("returns the link Obsidian generates for the file and source path", () => {
       const generateMarkdownLink = jest.fn(() => "[Test](Notes/Test.md)");
@@ -62,6 +69,12 @@ describe("noteLink", () => {
         throw new Error("boom");
       });
       expect(vaultNoteLink(appWith({ generateMarkdownLink }), file)).toBe("[[Test]]");
+    });
+
+    it("falls back to a markdown link in a vault that uses markdown links", () => {
+      expect(vaultNoteLink(appWith({}, { useMarkdownLinks: true }), file)).toBe(
+        "[Test](Notes/Test.md)"
+      );
     });
   });
 });

@@ -468,6 +468,7 @@ export function AgentChatView({
                     <ChatRunsContext.Provider value={hasRun}>
                       <AgentChatMessages
                         sourcePath={activeSourcePath}
+                        linkRoot={activeSession?.cwd ?? ""}
                         key={sessionId}
                         messages={messages}
                         plugin={plugin}

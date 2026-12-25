@@ -11,6 +11,8 @@ import { BasePillNode, getEditorDocument, SerializedBasePillNode } from "./BaseP
 import { TruncatedPillText } from "./TruncatedPillText";
 import { PillBadge } from "./PillBadge";
 import { useActiveFile } from "@/components/chat-components/context/ActiveFileContext";
+import { AppContext } from "@/context";
+import { noteLinkBrackets, vaultLinkStyle } from "@/utils/noteLink";
 
 export type SerializedActiveNotePillNode = SerializedBasePillNode;
 
@@ -84,6 +86,8 @@ function convertActiveNotePillElement(_domNode: HTMLElement): DOMConversionOutpu
 }
 
 function ActiveNotePillComponent(): JSX.Element {
+  const app = React.useContext(AppContext);
+  const brackets = noteLinkBrackets(app ? vaultLinkStyle(app) : "wikilinks");
   const currentActiveFile = useActiveFile();
 
   if (!currentActiveFile) {
@@ -114,8 +118,8 @@ function ActiveNotePillComponent(): JSX.Element {
       <div className="tw-flex tw-items-center tw-gap-1">
         <TruncatedPillText
           content={noteTitle}
-          openBracket="[["
-          closeBracket="]]"
+          openBracket={brackets.open}
+          closeBracket={brackets.close}
           tooltipContent={<div className="tw-text-left">{notePath}</div>}
         />
         <span className="tw-text-xs tw-text-faint">Current</span>
